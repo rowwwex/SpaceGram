@@ -858,7 +858,8 @@ jobs:
               ("nothing", "Nothing"),
               ("plus", "Light")
           ]
-                    empty_fg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+
+          empty_fg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
 
           for idx, (slot, label) in enumerate(slots, start=1):
               src_png = os.path.join(xxx_dir, f"ic_spacegram_{idx}.png")
