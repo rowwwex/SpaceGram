@@ -97,9 +97,8 @@ jobs:
           os.makedirs(fonts_dir, exist_ok=True)
           gfonts_base = "https://" + ".".join(["fonts", "googleapis", "com"]) + "/css2?family="
           font_targets = [
-              ("sg_pixel.ttf", "Pixelify+Sans:wght@500&subset=cyrillic"),
               ("sg_mono.ttf",  "JetBrains+Mono:wght@500&subset=cyrillic"),
-              ("sg_dot.ttf",   "Press+Start+2P&subset=cyrillic"),
+              ("sg_dot.ttf",   "Handjet:wght@500&subset=cyrillic"),
           ]
           for fname, query in font_targets:
               try:
@@ -214,16 +213,15 @@ jobs:
               ("sg_cosmic",  night_b,  day_b, "#2563EB", "#0B111E", "#121B2E", "#1D4ED8", "#EEF3FA", "#DBEAFE"),
               ("sg_glitch",  night_b,  day_b, "#E11D48", "#100B12", "#1B121E", "#BE123C", "#F8F2F5", "#FFE4E6"),
               ("sg_cyan",    night_b,  day_b, "#0891B2", "#091318", "#102028", "#0E7490", "#EEF6F8", "#CFFAFE"),
-              ("sg_emerald", night_b,  day_b, "#059669", "#091511", "#10221C", "#047857", "#EFF6F3", "#D1FAE5"),
+              ("sg_emerald", night_b,  day_b, "#188038", "#091511", "#10221C", "#13652C", "#EFF6F3", "#D1FAE5"),
               ("sg_pixel",   night_b,  day_b, "#16A34A", "#0E1310", "#161E19", "#15803D", "#F1F6F2", "#DCFCE7"),
               ("sg_pixem",   night_b,  day_b, "#10B981", "#091512", "#11231E", "#047857", "#EFF6F3", "#D1FAE5"),
               ("sg_sunset",  night_b,  day_b, "#EA580C", "#160E12", "#23161D", "#C2410C", "#F9F3F0", "#FFEDD5"),
-              ("sg_bsod",    night_b,  day_b, "#3B82F6", "#00007A", "#0000A3", "#1D4ED8", "#EFF4FB", "#DBEAFE"),
+              ("sg_bsod",    night_b,  day_b, "#3B82F6", "#040A1C", "#091536", "#132D6E", "#EFF4FB", "#DBEAFE"),
               ("sg_cyber",   night_b,  day_b, "#8B5CF6", "#0E091A", "#18102B", "#6D28D9", "#F4F0FA", "#EDE9FE"),
               ("sg_nothing", amoled_b, day_b, "#DC2626", "#000000", "#121212", "#B91C1C", "#F4F4F5", "#E4E4E7"),
-              ("sg_light",   night_b,  day_b, "#52525B", "#111113", "#1B1B1F", "#27272A", "#F4F4F5", "#E4E4E7"),
+              ("sg_light",   night_b,  day_b, "#DC2626", "#111113", "#1B1B1F", "#991B1B", "#F4F4F5", "#FEE2E2"),
           ]
-
           for spec in theme_specs:
               build_theme_pair(*spec)
 
@@ -246,6 +244,30 @@ jobs:
                               if (m instanceof java.util.Map) ((java.util.Map<?, ?>) m).clear();
                           }
                       }
+                      Typeface reg = getSelectedCustomFont(400, false);
+                      Typeface bold = getSelectedCustomFont(700, false);
+                      Typeface ital = getSelectedCustomFont(400, true);
+                      Typeface bItal = getSelectedCustomFont(700, true);
+                      if (reg != null && bold != null) {
+                          for (String name : new String[]{"DEFAULT", "SANS_SERIF"}) {
+                              java.lang.reflect.Field tf = Typeface.class.getDeclaredField(name);
+                              tf.setAccessible(true);
+                              tf.set(null, reg);
+                          }
+                          java.lang.reflect.Field tfb = Typeface.class.getDeclaredField("DEFAULT_BOLD");
+                          tfb.setAccessible(true);
+                          tfb.set(null, bold);
+                          java.lang.reflect.Field sDef = Typeface.class.getDeclaredField("sDefaults");
+                          sDef.setAccessible(true);
+                          Typeface[] arr = (Typeface[]) sDef.get(null);
+                          if (arr != null && arr.length >= 4) {
+                              int idx0 = 0, idx1 = 1, idx2 = 2, idx3 = 3;
+                              arr[idx0] = reg;
+                              arr[idx1] = bold;
+                              arr[idx2] = ital != null ? ital : reg;
+                              arr[idx3] = bItal != null ? bItal : bold;
+                          }
+                      }
                   } catch (Throwable ignored) {}
               }
 
@@ -261,7 +283,7 @@ jobs:
                                    : (mode == 2 ? "fonts/sg_pixel.ttf"
                                    : (mode == 3 ? "fonts/sg_mono.ttf" : "fonts/sg_dot.ttf"));
                       try {
-                          File f = new File(ApplicationLoader.getFilesDirFixed(), "sg_font_v3_" + mode + ".ttf");
+                          File f = new File(ApplicationLoader.getFilesDirFixed(), "sg_font_v4_" + mode + ".ttf");
                           if (!f.exists() || f.length() < 1000) {
                               try (java.io.InputStream is = ApplicationLoader.applicationContext.getAssets().open(asset);
                                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
@@ -388,18 +410,17 @@ jobs:
 
               private static final ThemePreset[] PRESETS = new ThemePreset[]{
                   new ThemePreset("sg_cosmic", "SpaceGram", "Глубокий космос и холодное орбитальное свечение", R.drawable.exteraless_icon_background, "EXTERALESS", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_glitch", "Glitch", "Цифровой сбой на грани темноты и хроматики", R.drawable.blueprint_icon_background, "BLUEPRINT", 4, "Press Start 2P"),
+                  new ThemePreset("sg_glitch", "Glitch", "Цифровой сбой на грани темноты и хроматики", R.drawable.blueprint_icon_background, "BLUEPRINT", 4, "Handjet"),
                   new ThemePreset("sg_cyan", "Cyan Orbit", "Чистый импульс ледяного неона в вакууме", R.drawable.red_icon_background, "RED", 1, "Euclid Circular B"),
                   new ThemePreset("sg_emerald", "Emerald", "Тёмная глубина изумруда с мягким свечением", R.drawable.nya_icon_background, "NYA", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_pixel", "Pixel Classic", "Ламповая классика в духе воксельных миров", R.drawable.ayu_icon_background, "AYU", 2, "Pixelify Sans"),
-                  new ThemePreset("sg_pixem", "Pixel Emerald", "Редкая руда и строгая 8-битная геометрия", R.drawable.quack_icon_background, "QUACK", 2, "Pixelify Sans"),
+                  new ThemePreset("sg_pixel", "Pixel Classic", "Ламповая классика в духе воксельных миров", R.drawable.ayu_icon_background, "AYU", 2, "Minecraft"),
+                  new ThemePreset("sg_pixem", "Pixel Emerald", "Редкая руда и строгая 8-битная геометрия", R.drawable.quack_icon_background, "QUACK", 2, "Minecraft"),
                   new ThemePreset("sg_sunset", "Sunset", "Тёплый горизонт заката и вечерний градиент", R.drawable.go_icon_background, "GO", 1, "Euclid Circular B"),
                   new ThemePreset("sg_bsod", "BSOD", "Критическая эстетика синего экрана 0x0000007B", R.drawable.hand_icon_background, "HAND", 3, "JetBrains Mono"),
                   new ThemePreset("sg_cyber", "Cyber", "Ночной мегаполис, фиолет и электрический разряд", R.drawable.mono_icon_background, "MONO", 3, "JetBrains Mono"),
-                  new ThemePreset("sg_nothing", "Nothing", "Чистый монохром, матрица и ничего лишнего", R.drawable.nothing_icon_background, "NOTHING", 4, "Press Start 2P"),
+                  new ThemePreset("sg_nothing", "Nothing", "Чистый монохром, матрица и ничего лишнего", R.drawable.nothing_icon_background, "NOTHING", 4, "Handjet"),
                   new ThemePreset("sg_light", "Light", "Светлый минимализм с контрастным характером", R.drawable.plus_icon_background, "PLUS", 1, "Euclid Circular B")
               };
-
               private int[] presetRows = new int[PRESETS.length];
               private int bottomDividerRow;
 
@@ -637,11 +658,10 @@ jobs:
                   @Override
                   protected void onDraw(Canvas canvas) {
                       if (needDivider) {
-                          canvas.drawLine(dp(74), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, Theme.dividerPaint);
+                          canvas.drawLine(dp(16), getMeasuredHeight() - 1, getMeasuredWidth() - dp(16), getMeasuredHeight() - 1, Theme.dividerPaint);
                       }
                   }
-              }
-
+                  
               private class ListAdapter extends BaseListAdapter {
                   public ListAdapter(Context context) {
                       super(context);
@@ -948,9 +968,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
-          TAG="ci-$SHORT"
+          TAG="v13.2.2-$SHORT"
           APK_FILE=$(ls TMessagesProj/build/outputs/apk/release/*.apk | head -n 1)
           cp "$APK_FILE" "SpaceGram-arm64-v8a-$SHORT.apk"
           gh release create "$TAG" "SpaceGram-arm64-v8a-$SHORT.apk" \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "SpaceGram ($SHORT)" --notes "SpaceGram v0.3 update $SHORT"
+            --target "$GITHUB_SHA" \
+            --title "SpaceGram v0.3 ($SHORT)" --notes "SpaceGram v0.3 release ($SHORT)"
