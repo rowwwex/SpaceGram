@@ -661,6 +661,7 @@ jobs:
                           canvas.drawLine(dp(16), getMeasuredHeight() - 1, getMeasuredWidth() - dp(16), getMeasuredHeight() - 1, Theme.dividerPaint);
                       }
                   }
+              }
                   
               private class ListAdapter extends BaseListAdapter {
                   public ListAdapter(Context context) {
