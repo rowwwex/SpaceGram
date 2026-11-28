@@ -95,7 +95,8 @@ jobs:
           # 0. Скачиваем статичные TTF-шрифты с кириллицей
           fonts_dir = "TMessagesProj/src/main/assets/fonts"
           os.makedirs(fonts_dir, exist_ok=True)
-          gfonts_base = "https://" + ".".join(["fonts", "googleapis", "com"]) + "/css2?family="          font_targets = [
+          gfonts_base = "https://" + ".".join(["fonts", "googleapis", "com"]) + "/css2?family="
+          font_targets = [
               ("sg_pixel.ttf", "Pixelify+Sans:wght@500&subset=cyrillic"),
               ("sg_mono.ttf",  "JetBrains+Mono:wght@500&subset=cyrillic"),
               ("sg_dot.ttf",   "Press+Start+2P&subset=cyrillic"),
