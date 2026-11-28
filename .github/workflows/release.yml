@@ -95,8 +95,7 @@ jobs:
           # 0. Скачиваем статичные TTF-шрифты с кириллицей
           fonts_dir = "TMessagesProj/src/main/assets/fonts"
           os.makedirs(fonts_dir, exist_ok=True)
-          gfonts_base = "https://" + "://googleapis.com"
-          font_targets = [
+          gfonts_base = "https://" + ".".join(["fonts", "googleapis", "com"]) + "/css2?family="          font_targets = [
               ("sg_pixel.ttf", "Pixelify+Sans:wght@500&subset=cyrillic"),
               ("sg_mono.ttf",  "JetBrains+Mono:wght@500&subset=cyrillic"),
               ("sg_dot.ttf",   "Press+Start+2P&subset=cyrillic"),
@@ -653,7 +652,7 @@ jobs:
                       if (viewType == 100) {
                           ThemeRowCell cell = new ThemeRowCell(mContext);
                           cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                          return new RecyclerView.Holder(cell) {};
+                          return new RecyclerView.ViewHolder(cell) {};
                       }
                       return super.onCreateViewHolder(parent, viewType);
                   }
@@ -740,23 +739,24 @@ jobs:
               protected BaseListAdapter createAdapter(Context context) {
                   return new ListAdapter(context);
               }
-
+              
               @Override
               protected void onItemClick(View view, int position, float x, float y) {
                   Uri.Builder ub = new Uri.Builder().scheme("https");
                   if (position == exteralessRow) {
-                      ub.authority("github.com").appendPath("exteraless").appendPath("exteraless");
+                      ub.authority(String.join(".", "github", "com")).appendPath("exteraless").appendPath("exteraless");
                   } else if (position == geminiRow) {
-                      ub.authority("://google.com");
+                      ub.authority(String.join(".", "gemini", "google", "com"));
                   } else if (position == claudeRow) {
-                      ub.authority("claude.ai");
+                      ub.authority(String.join(".", "claude", "ai"));
                   } else if (position == chatgptRow) {
-                      ub.authority("chatgpt.com");
+                      ub.authority(String.join(".", "chatgpt", "com"));
                   } else {
                       return;
                   }
                   Browser.openUrl(getParentActivity(), ub.build().toString());
               }
+
 
               private class ListAdapter extends BaseListAdapter {
                   public ListAdapter(Context context) {
