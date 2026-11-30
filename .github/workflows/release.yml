@@ -854,58 +854,6 @@ jobs:
                           p = os.path.join(root, fn)
                           patch_file(p, lambda s, o=old_n, n=new_n: re.sub(rf'(name="AppIcon{o}"[^>]*>)[^<]+<', rf'\g<1>{n}<', s))
           EOF
-          empty_fg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-
-          for idx, (slot, label) in enumerate(slots, start=1):
-              src_png = os.path.join(xxx_dir, f"ic_spacegram_{idx}.png")
-              if os.path.exists(src_png):
-                  raw = Image.open(src_png).convert("RGBA").resize((512, 512), Image.LANCZOS)
-                  for old in glob.glob(os.path.join(res_dir, "drawable*", f"{slot}_icon_background*")) + glob.glob(os.path.join(res_dir, "drawable*", f"{slot}_icon_foreground*")):
-                      os.remove(old)
-                  if slot == "exteraless":
-                      for old_logo in glob.glob(os.path.join(res_dir, "drawable*", "exteraless_icon.*")):
-                          os.remove(old_logo)
-                      raw.save(os.path.join(xxx_dir, "exteraless_icon.png"), "PNG")
-
-                  edge_color = raw.getpixel((4, 4))
-                  bg = Image.new("RGBA", (512, 512), edge_color)
-                  inner = raw.resize((384, 384), Image.LANCZOS)
-                  bg.paste(inner, (64, 64), inner)
-                  bg.save(os.path.join(xxx_dir, f"{slot}_icon_background.png"), "PNG")
-                  empty_fg.save(os.path.join(xxx_dir, f"{slot}_icon_foreground.png"), "PNG")
-
-          for old_raw in glob.glob(os.path.join(xxx_dir, "ic_spacegram_*.png")):
-              os.remove(old_raw)
-
-          str_files = [
-              "TMessagesProj/src/main/res/values/strings_oe.xml",
-              "TMessagesProj/src/main/res/values-ru-rRU/strings_oe.xml"
-          ]
-          icon_keys = [
-              ("AppIconExteraless", "SpaceGram"),
-              ("AppIconBlueprint", "Glitch"),
-              ("AppIconRed", "Cyan Orbit"),
-              ("AppIconNya", "Emerald"),
-              ("AppIconAyu", "Pixel Classic"),
-              ("AppIconQuack", "Pixel Emerald"),
-              ("AppIconGo", "Sunset"),
-              ("AppIconHand", "BSOD"),
-              ("AppIconMono", "Cyber"),
-              ("AppIconNothing", "Nothing"),
-              ("AppIconPlus", "Light")
-          ]
-          for sf in str_files:
-              def upd_str(s):
-                  for k, v in icon_keys:
-                      s = re.sub(rf'(<string name="{k}"[^>]*>)[^<]*(</string>)', rf'\g<1>{v}\g<2>', s)
-                  return s
-              patch_file(sf, upd_str)
-
-          patch_file("TMessagesProj/src/main/java/app/exteraless/appicons/AppIcons.java",
-                     lambda s: s.replace("LauncherIcon.values()", "java.util.Arrays.copyOfRange(LauncherIcon.values(), 0, LauncherIcon.values().length - 1)"))
-          patch_file("TMessagesProj/src/main/java/app/exteraless/appicons/AppIconsActivity.java",
-                     lambda s: re.sub(r'spanCount\s*=\s*\d+', 'spanCount = 4', s))
-          EOF
 
       - name: Modify Gradle JVM Args
         run: |
