@@ -102,10 +102,12 @@ jobs:
                   ("plus_icon_background",       ("#F5F0E6", "#DC2626")),
               ]
               for res_name, pal in icon_palettes:
-                  out_im = base_im.copy() if pal is None else ImageOps.colorize(gray_im, black=pal, white=pal).convert("RGB")
-                  for d in os.listdir(res_dir):
-                      if d.startswith(("drawable", "mipmap")):
-                          target_png = os.path.join(res_dir, d, res_name + ".png")
+                  if pal is None:
+                      out_im = base_im.copy()
+                  else:
+                      c_dark, c_light = pal
+                      out_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
+                      target_png = os.path.join(res_dir, d, res_name + ".png")
                           if os.path.exists(target_png):
                               sz = Image.open(target_png).size
                               out_im.resize(sz, Image.LANCZOS).save(target_png)
