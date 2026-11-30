@@ -854,7 +854,6 @@ jobs:
                           p = os.path.join(root, fn)
                           patch_file(p, lambda s, o=old_n, n=new_n: re.sub(rf'(name="AppIcon{o}"[^>]*>)[^<]+<', rf'\g<1>{n}<', s))
           EOF
-
           empty_fg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
 
           for idx, (slot, label) in enumerate(slots, start=1):
