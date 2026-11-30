@@ -65,7 +65,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build cmake yasm nasm
 
-      - name: Apply SpaceGram v0.3 Themes & Fonts Patch
+      - name: Apply ZetraGram v0.3 Themes & Fonts Patch
         env:
           SECRET_APP_ID: ${{ secrets.APP_ID }}
           SECRET_APP_HASH: ${{ secrets.APP_HASH }}
@@ -74,14 +74,42 @@ jobs:
           app_hash="${SECRET_APP_HASH:-eb06d4abfb49dc3eeb1aeb98ae0f581e}"
           printf "sdk.dir=%s\nTELEGRAM_APP_ID=%s\nTELEGRAM_APP_HASH=%s\n" "$ANDROID_HOME" "$app_id" "$app_hash" > local.properties
 
-          find . -maxdepth 4 \( -name "build.gradle*" -o -name "*.kt" -o -name "*.properties" -o -name "google-services.json" \) -exec sed -i 's|com\.exteraless\.app|com.spacegram.messenger|g' {} +
-          find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1SpaceGram\2<|g; s|>([^<]*)[Ee]xteraless([^<]*)<|>\1SpaceGram\2<|g; s|@SpaceGram([^_])|@SpaceGram_Client\1|g; s|@SpaceGram<|@SpaceGram_Client<|g' {} +
-
+          find . -maxdepth 4 \( -name "build.gradle*" -o -name "*.kt" -o -name "*.properties" -o -name "google-services.json" \) -exec sed -i 's|com\.exteraless\.app|com.zetragram.messenger|g' {} +
+          find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|@ZetraGram([^_])|@ZetraGram_Client\1|g; s|@ZetraGram<|@ZetraGram_Client<|g' {} +
+          
           pip install -q Pillow
           pip install -q Pillow fonttools
           python3 - << 'EOF'
           import os, re, glob, colorsys, urllib.request
-          from PIL import Image
+          from PIL import Image, ImageOps
+
+          # 0.1 Генерация всех 11 иконок ZetraGram из TMessagesProj/src/main/assets/zg_base.png
+          base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
+          res_dir = "TMessagesProj/src/main/res"
+          if os.path.exists(base_icon_path):
+              base_im = Image.open(base_icon_path).convert("RGB")
+              gray_im = ImageOps.grayscale(base_im)
+              icon_palettes = [
+                  ("exteraless_icon_background", None),
+                  ("blueprint_icon_background",  ("#18060A", "#E11D48")),
+                  ("red_icon_background",        ("#06181E", "#22D3EE")),
+                  ("nya_icon_background",        ("#071C14", "#34D399")),
+                  ("ayu_icon_background",        ("#0D1A0B", "#4ADE80")),
+                  ("quack_icon_background",      ("#061C17", "#10B981")),
+                  ("go_icon_background",         ("#1E1005", "#FB923C")),
+                  ("hand_icon_background",       ("#081226", "#3B82F6")),
+                  ("mono_icon_background",       ("#130824", "#A855F7")),
+                  ("nothing_icon_background",    ("#0A0A0A", "#F4F4F5")),
+                  ("plus_icon_background",       ("#F5F0E6", "#DC2626")),
+              ]
+              for res_name, pal in icon_palettes:
+                  out_im = base_im.copy() if pal is None else ImageOps.colorize(gray_im, black=pal[0], white=pal[1]).convert("RGB")
+                  for d in os.listdir(res_dir):
+                      if d.startswith(("drawable", "mipmap")):
+                          target_png = os.path.join(res_dir, d, res_name + ".png")
+                          if os.path.exists(target_png):
+                              sz = Image.open(target_png).size
+                              out_im.resize(sz, Image.LANCZOS).save(target_png)
           from fontTools.ttLib import TTFont
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
