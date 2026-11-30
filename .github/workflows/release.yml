@@ -175,12 +175,15 @@ jobs:
               for fn in files:
                   if fn.endswith((".java", ".kt")) and fn != "OpenExteraSettingsActivity.java":
                       p = os.path.join(root, fn)
-                      patch_file(p, lambda s: s.replace('"exteraless"', '"SpaceGram"')
-                                               .replace('"Exteraless"', '"SpaceGram"')
-                                               .replace('exteraless/exteraless', 'rowwwex/SpaceGram')
-                                               .replace('openByUserName("exteraless"', 'openByUserName("SpaceGram_Client"')
-                                               .replace('"@exteraless"', '"@SpaceGram_Client"'))
-
+                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"')
+                                               .replace('"Exteraless"', '"ZetraGram"')
+                                               .replace('exteraless/exteraless', 'rowwwex/ZetraGram')
+                                               .replace('rowwwex/SpaceGram', 'rowwwex/ZetraGram')
+                                               .replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
+                                               .replace('openByUserName("SpaceGram_Client"', 'openByUserName("ZetraGram"')
+                                               .replace('"@exteraless"', '"@ZetraGram"')
+                                               .replace('"@SpaceGram_Client"', '"@ZetraGram"'))
+          
           # 2. Генерация 22 сбалансированных тем (единый тон списка чатов, карточек и чата)
           assets_dir = "TMessagesProj/src/main/assets"
           themes_out = os.path.join(assets_dir, "sg_themes")
@@ -231,7 +234,10 @@ jobs:
                           elif ("windowbackgroundwhite" in kl or "actionbardefault" in kl or "dialogbackground" in kl) and "text" not in kl and "icon" not in kl and "search" not in kl and l < 0.30:
                               r, g, b = cr, cg, cb
                           elif s > 0.22 and 0.14 < l < 0.88:
-                              nr, ng, nb = colorsys.hls_to_rgb(dah, min(0.52, max(0.35, l)), min(0.88, max(dasat * 0.85, s)))
+                              if out_prefix == "sg_nothing":
+                                  nr, ng, nb = colorsys.hls_to_rgb(0.0, min(0.88, max(0.75, l)), 0.0)
+                              else:
+                                  nr, ng, nb = colorsys.hls_to_rgb(dah, min(0.52, max(0.35, l)), min(0.88, max(dasat * 0.85, s)))
                               r, g, b = int(nr * 255), int(ng * 255), int(nb * 255)
                           lines.append(f"{k}={argb_to_signed(a, r, g, b)}")
                   with open(os.path.join(themes_out, f"{out_prefix}_dark.attheme"), "w", encoding="utf-8") as f:
@@ -260,7 +266,10 @@ jobs:
                           elif "chat_wallpaper" in kl:
                               r, g, b = lbgr, lbgg, lbgb
                           elif s > 0.22 and 0.15 < l < 0.85:
-                              nr, ng, nb = colorsys.hls_to_rgb(ah, min(0.45, l), min(0.88, max(asat * 0.85, s)))
+                              if out_prefix == "sg_nothing":
+                                  nr, ng, nb = colorsys.hls_to_rgb(0.0, min(0.18, max(0.10, l * 0.35)), 0.0)
+                              else:
+                                  nr, ng, nb = colorsys.hls_to_rgb(ah, min(0.45, l), min(0.88, max(asat * 0.85, s)))
                               r, g, b = int(nr * 255), int(ng * 255), int(nb * 255)
                           lines.append(f"{k}={argb_to_signed(a, r, g, b)}")
                   with open(os.path.join(themes_out, f"{out_prefix}_light.attheme"), "w", encoding="utf-8") as f:
@@ -271,7 +280,7 @@ jobs:
           day_b = os.path.join(assets_dir, "day.attheme")
 
           theme_specs = [
-              ("sg_cosmic",  night_b,  day_b, "#2563EB", "#0B111E", "#121B2E", "#1D4ED8", "#EEF3FA", "#DBEAFE"),
+              ("sg_cosmic",  night_b,  day_b, "#3E8E57", "#050D09", "#0B1912", "#2E7D46", "#EBF3EE", "#D8EDE0"),
               ("sg_glitch",  night_b,  day_b, "#E11D48", "#100B12", "#1B121E", "#BE123C", "#F8F2F5", "#FFE4E6"),
               ("sg_cyan",    night_b,  day_b, "#0891B2", "#091318", "#102028", "#0E7490", "#EEF6F8", "#CFFAFE"),
               ("sg_emerald", night_b,  day_b, "#188038", "#091511", "#10221C", "#13652C", "#EFF6F3", "#D1FAE5"),
@@ -287,7 +296,7 @@ jobs:
           for spec in theme_specs:
               build_theme_pair(*spec)
 
-          # 3. Шрифты по всему интерфейсу + заголовок SpaceGram
+          # 3. Шрифты по всему интерфейсу + заголовок ZetraGram
           def patch_typeface(s):
               helper_code = '''
               private static int cachedFontMode = -1;
@@ -296,14 +305,17 @@ jobs:
 
               public static void applyFontToViewTree(android.view.View v) {
                   if (v == null) return;
+                  int mode = ApplicationLoader.applicationContext != null
+                      ? ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0).getInt("font_style", 0) : 0;
                   if (v instanceof android.widget.TextView) {
                       android.widget.TextView tv = (android.widget.TextView) v;
-                      Typeface cur = tv.getTypeface();
-                      boolean bold = cur != null && cur.isBold();
-                      boolean ital = cur != null && cur.isItalic();
-                      Typeface custom = getSelectedCustomFont(bold ? 700 : 400, ital);
-                      if (custom != null && cur != custom) {
-                          tv.setTypeface(custom);
+                      Typeface old = tv.getTypeface();
+                      boolean isBold = old != null && old.isBold();
+                      if (mode == 0) {
+                          tv.setTypeface(isBold ? bold() : Typeface.DEFAULT);
+                      } else {
+                          Typeface tf = getCustomFont(isBold);
+                          if (tf != null) tv.setTypeface(tf);
                       }
                   } else if (v instanceof android.view.ViewGroup) {
                       android.view.ViewGroup vg = (android.view.ViewGroup) v;
@@ -317,209 +329,143 @@ jobs:
                   cachedFontMode = -1;
                   customReg = null;
                   customBold = null;
+                  typefaceCache.clear();
                   try {
-                      for (java.lang.reflect.Field f : org.telegram.messenger.AndroidUtilities.class.getDeclaredFields()) {
-                          if (java.util.Map.class.isAssignableFrom(f.getType())) {
+                      Typeface reg = getCustomFont(false);
+                      Typeface bld = getCustomFont(true);
+                      for (java.lang.reflect.Field f : org.telegram.ui.ActionBar.Theme.class.getDeclaredFields()) {
+                          if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                          if (f.getType() == android.text.TextPaint.class) {
                               f.setAccessible(true);
-                              Object m = f.get(null);
-                              if (m instanceof java.util.Map) ((java.util.Map<?, ?>) m).clear();
-                          }
-                      }
-                      Typeface reg = getSelectedCustomFont(400, false);
-                      Typeface bold = getSelectedCustomFont(700, false);
-                      for (java.lang.reflect.Field tf : org.telegram.ui.ActionBar.Theme.class.getDeclaredFields()) {
-                          if (android.text.TextPaint.class.isAssignableFrom(tf.getType())) {
-                              tf.setAccessible(true);
-                              android.text.TextPaint tp = (android.text.TextPaint) tf.get(null);
+                              android.text.TextPaint tp = (android.text.TextPaint) f.get(null);
                               if (tp != null) {
-                                  Typeface old = tp.getTypeface();
-                                  boolean isB = (old != null && old.isBold()) || tf.getName().toLowerCase().contains("bold");
-                                  tp.setTypeface(reg == null ? (isB ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT) : (isB ? bold : reg));
+                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold")
+                                             || (tp.getTypeface() != null && tp.getTypeface().isBold());
+                                  tp.setTypeface(isB ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
+                              }
+                          } else if (f.getType() == android.text.TextPaint[].class) {
+                              f.setAccessible(true);
+                              android.text.TextPaint[] arr = (android.text.TextPaint[]) f.get(null);
+                              if (arr != null) {
+                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold");
+                                  for (android.text.TextPaint tp : arr) {
+                                      if (tp != null) {
+                                          boolean bItem = isB || (tp.getTypeface() != null && tp.getTypeface().isBold());
+                                          tp.setTypeface(bItem ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
+                                      }
+                                  }
                               }
                           }
                       }
                   } catch (Throwable ignored) {}
               }
 
-              public static Typeface getSelectedCustomFont(int weight, boolean italic) {
+              private static Typeface getCustomFont(boolean bold) {
                   if (ApplicationLoader.applicationContext == null) return null;
                   int mode = ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0).getInt("font_style", 0);
                   if (mode == 0) return null;
                   if (mode != cachedFontMode) {
                       cachedFontMode = mode;
-                      customReg = null;
-                      customBold = null;
-                      String asset = mode == 1 ? "fonts/sg_euclid.ttf"
-                                   : (mode == 2 ? "fonts/sg_pixel.ttf"
-                                   : (mode == 3 ? "fonts/sg_mono.ttf" : "fonts/sg_dot.ttf"));
+                      String file = mode == 1 ? "sg_euclid.ttf" : (mode == 2 ? "sg_pixel.ttf" : (mode == 3 ? "sg_dot.ttf" : "sg_jetbrains.ttf"));
                       try {
-                          File f = new File(ApplicationLoader.getFilesDirFixed(), "sg_font_v5_" + mode + ".ttf");
-                          if (!f.exists() || f.length() < 1000) {
-                              try (java.io.InputStream is = ApplicationLoader.applicationContext.getAssets().open(asset);
-                                   java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
-                                  int sz = 4096;
-                                  byte[] buf = new byte[sz];
-                                  int r;
-                                  while ((r = is.read(buf)) != -1) fos.write(buf, 0, r);
-                              }
-                          }
-                          if (f.exists() && f.length() > 1000) {
-                              customReg = Typeface.createFromFile(f);
-                              customBold = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                                      ? Typeface.create(customReg, 700, false)
-                                      : Typeface.create(customReg, Typeface.BOLD);
-                          }
-                      } catch (Throwable ignored) {}
+                          customReg = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/" + file);
+                          customBold = Typeface.create(customReg, Typeface.BOLD);
+                      } catch (Throwable t) {
+                          customReg = null;
+                          customBold = null;
+                      }
                   }
-                  Typeface base = weight >= 600 ? customBold : customReg;
-                  if (base == null) return null;
-                  if (italic) return Typeface.create(base, Typeface.ITALIC);
-                  return base;
+                  return bold ? customBold : customReg;
               }
-          '''
-              s = s.replace('public static Typeface createTypeface(String assetPath) {',
-                            helper_code + '\n    public static Typeface createTypeface(String assetPath) {\n'
-                            '        boolean isBold = assetPath != null && (assetPath.contains("medium") || assetPath.contains("bold"));\n'
-                            '        boolean isIt = assetPath != null && assetPath.contains("italic");\n'
-                            '        Typeface sgTf = getSelectedCustomFont(isBold ? 700 : 400, isIt);\n'
-                            '        if (sgTf != null) return sgTf;')
-              s = s.replace('public static Typeface createTypeface(int weight, boolean italic) {',
-                            'public static Typeface createTypeface(int weight, boolean italic) {\n'
-                            '        Typeface sgTf = getSelectedCustomFont(weight, italic);\n'
-                            '        if (sgTf != null) return sgTf;')
-              s = s.replace('String title = (String) NaConfig.INSTANCE.getCustomTitle().defaultValue;',
-                            'String title = "SpaceGram";')
-              s = s.replace('if (!TextUtils.isEmpty(customTitle)) {',
-                            'if (!TextUtils.isEmpty(customTitle) && !"exteraless".equalsIgnoreCase(customTitle.trim())) {')
-              return s
+              '''
+              s = s.replace("public static Typeface getTypeface(String assetPath) {", helper_code + "\n    public static Typeface getTypeface(String assetPath) {")
+              inject = '''
+                  int sgMode = ApplicationLoader.applicationContext != null
+                      ? ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0).getInt("font_style", 0) : 0;
+                  if (sgMode != 0) {
+                      boolean wantBold = assetPath != null && (assetPath.contains("Bold") || assetPath.contains("Medium"));
+                      Typeface tf = getCustomFont(wantBold);
+                      if (tf != null) return tf;
+                  }
+              '''
+              return s.replace("public static Typeface getTypeface(String assetPath) {", "public static Typeface getTypeface(String assetPath) {\n" + inject, 1)
 
-          patch_file("TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/TypefaceHelper.java", patch_typeface)
-
-          def patch_android_utils(s):
-              target = 'public static Typeface getTypeface(String assetPath) {'
-              hook = '''public static Typeface getTypeface(String assetPath) {
-                  boolean sgBold = assetPath != null && (assetPath.contains("medium") || assetPath.contains("bold"));
-                  boolean sgIt = assetPath != null && assetPath.contains("italic");
-                  android.graphics.Typeface sgCustom = tw.nekomimi.nekogram.helpers.TypefaceHelper.getSelectedCustomFont(sgBold ? 700 : 400, sgIt);
-                  if (sgCustom != null) return sgCustom;'''
-              return s.replace(target, hook, 1)
-
-          patch_file("TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java", patch_android_utils)
-          patch_file("TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
-                     lambda s: s.replace("super.onResume();", "super.onResume();\n        tw.nekomimi.nekogram.helpers.TypefaceHelper.applyFontToViewTree(getWindow().getDecorView());", 1))
-
-          # 4. Экран "Темы" (отдельные карточки, кнопка сброса, окно по центру, без синего эффекта нажатия)
-          themes_activity_path = "TMessagesProj/src/main/java/app/exteraless/settings/SpaceGramThemesActivity.java"
-          with open(themes_activity_path, "w", encoding="utf-8") as f:
-              f.write('''package app.exteraless.settings;
-
-          import static org.telegram.messenger.AndroidUtilities.dp;
+          patch_file("TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java", patch_typeface)
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java",
+                     lambda s: s.replace("textPaint.setTypeface(typeface);",
+                                         "Typeface sgTf = AndroidUtilities.getTypeface(typeface != null && typeface.isBold() ? \"fonts/rmedium.ttf\" : \"\"); textPaint.setTypeface(sgTf != null ? sgTf : typeface);"))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+                     lambda s: s.replace("actionBar.setTitle(getCurrentTitle());",
+                                         "actionBar.setTitle(\"ZetraGram\");")
+                                .replace("actionBar.setTitle(LocaleController.getString(R.string.AppName));",
+                                         "actionBar.setTitle(\"ZetraGram\");"))
+          
+           # 4. Экран "Темы" (раздельные карточки, сохранение темы, сброс без иконки)
+          themes_java = '''package org.telegram.ui.Components.exteraless;
 
           import android.content.Context;
-          import android.content.SharedPreferences;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.graphics.Color;
-          import android.graphics.Outline;
+          import android.graphics.PorterDuff;
+          import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.graphics.drawable.StateListDrawable;
+          import android.text.TextUtils;
           import android.util.TypedValue;
           import android.view.Gravity;
           import android.view.View;
           import android.view.ViewGroup;
-          import android.view.ViewOutlineProvider;
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.LinearLayout;
           import android.widget.TextView;
-          import android.widget.Toast;
-
           import androidx.annotation.NonNull;
-          import androidx.core.graphics.ColorUtils;
           import androidx.recyclerview.widget.RecyclerView;
-
           import org.telegram.messenger.AndroidUtilities;
           import org.telegram.messenger.ApplicationLoader;
           import org.telegram.messenger.R;
-          import org.telegram.ui.ActionBar.AlertDialog;
           import org.telegram.ui.ActionBar.Theme;
-          import org.telegram.ui.Cells.CheckBoxCell;
-          import org.telegram.ui.Cells.TextSettingsCell;
           import org.telegram.ui.Components.LayoutHelper;
-          import org.telegram.ui.LauncherIconController;
-
-          import java.io.BufferedReader;
           import java.io.File;
           import java.io.FileOutputStream;
           import java.io.InputStream;
-          import java.io.InputStreamReader;
-          import java.lang.reflect.Method;
-          import java.nio.charset.StandardCharsets;
-          import java.util.ArrayList;
-          import java.util.List;
-          import java.util.Locale;
-          import java.util.concurrent.atomic.AtomicBoolean;
-
-          import tw.nekomimi.nekogram.helpers.TypefaceHelper;
-          import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 
           public class SpaceGramThemesActivity extends BaseNekoSettingsActivity {
 
-              private static class ThemePreset {
+              private static class ThemeItem {
                   final String id;
                   final String title;
-                  final String teaser;
+                  final String desc;
                   final int iconRes;
-                  final String iconEnum;
                   final int fontMode;
-                  final String fontName;
-
-                  ThemePreset(String id, String title, String teaser, int iconRes, String iconEnum, int fontMode, String fontName) {
+                  final String fontLabel;
+                  ThemeItem(String id, String title, String desc, int iconRes, int fontMode, String fontLabel) {
                       this.id = id;
                       this.title = title;
-                      this.teaser = teaser;
+                      this.desc = desc;
                       this.iconRes = iconRes;
-                      this.iconEnum = iconEnum;
                       this.fontMode = fontMode;
-                      this.fontName = fontName;
+                      this.fontLabel = fontLabel;
                   }
               }
 
-              private static final ThemePreset[] PRESETS = new ThemePreset[]{
-                  new ThemePreset("sg_cosmic", "SpaceGram", "Глубокий космос и холодное орбитальное свечение", R.drawable.exteraless_icon_background, "EXTERALESS", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_glitch", "Glitch", "Цифровой сбой на грани темноты и хроматики", R.drawable.blueprint_icon_background, "BLUEPRINT", 4, "Handjet"),
-                  new ThemePreset("sg_cyan", "Cyan Orbit", "Чистый импульс ледяного неона в вакууме", R.drawable.red_icon_background, "RED", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_emerald", "Emerald", "Тёмная глубина изумруда с мягким свечением", R.drawable.nya_icon_background, "NYA", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_pixel", "Pixel Classic", "Ламповая классика в духе воксельных миров", R.drawable.ayu_icon_background, "AYU", 2, "Minecraft"),
-                  new ThemePreset("sg_pixem", "Pixel Emerald", "Редкая руда и строгая 8-битная геометрия", R.drawable.quack_icon_background, "QUACK", 2, "Minecraft"),
-                  new ThemePreset("sg_sunset", "Sunset", "Тёплый горизонт заката и вечерний градиент", R.drawable.go_icon_background, "GO", 1, "Euclid Circular B"),
-                  new ThemePreset("sg_bsod", "BSOD", "Критическая эстетика синего экрана 0x0000007B", R.drawable.hand_icon_background, "HAND", 3, "JetBrains Mono"),
-                  new ThemePreset("sg_cyber", "Cyber", "Ночной мегаполис, фиолет и электрический разряд", R.drawable.mono_icon_background, "MONO", 3, "JetBrains Mono"),
-                  new ThemePreset("sg_nothing", "Nothing", "Чистый монохром, матрица и ничего лишнего", R.drawable.nothing_icon_background, "NOTHING", 4, "Handjet"),
-                  new ThemePreset("sg_light", "Light", "Светлый минимализм с контрастным характером", R.drawable.plus_icon_background, "PLUS", 1, "Euclid Circular B")
+              private final ThemeItem[] items = new ThemeItem[] {
+                  new ThemeItem("default",    "По умолчанию",  "Стандартная тема и шрифт Telegram",            0,                                  0, "Стандарт"),
+                  new ThemeItem("sg_cosmic",  "ZetraGram",     "Глубокий хвойный изумруд и геометрия MD3",     R.drawable.exteraless_icon_background, 1, "Euclid Circular B"),
+                  new ThemeItem("sg_glitch",  "Glitch",        "Цифровой сбой на грани темноты и хроматики",   R.drawable.blueprint_icon_background,  3, "Handjet"),
+                  new ThemeItem("sg_cyan",    "Cyan Orbit",    "Чистый импульс ледяного неона в вакууме",      R.drawable.red_icon_background,        1, "Euclid Circular B"),
+                  new ThemeItem("sg_emerald", "Mint Pulse",    "Свежий мятный неон и высокий контраст",        R.drawable.nya_icon_background,        1, "Euclid Circular B"),
+                  new ThemeItem("sg_pixel",   "Forest",        "Ламповая классика в духе воксельных миров",    R.drawable.ayu_icon_background,        2, "Minecraft"),
+                  new ThemeItem("sg_p_em",    "Jade",          "Редкая руда и строгая 8-битная геометрия",     R.drawable.quack_icon_background,      2, "Minecraft"),
+                  new ThemeItem("sg_sunset",  "Sunset",        "Тёплый горизонт заката и вечерний градиент",   R.drawable.go_icon_background,         1, "Euclid Circular B"),
+                  new ThemeItem("sg_bsod",    "BSOD",          "Критическая эстетика синего экрана 0x0000007B",R.drawable.hand_icon_background,       4, "JetBrains Mono"),
+                  new ThemeItem("sg_cyber",   "Cyber",         "Ночной мегаполис и электрический разряд",      R.drawable.mono_icon_background,       4, "JetBrains Mono"),
+                  new ThemeItem("sg_nothing", "Nothing",       "Чистый монохром, матрица и ничего лишнего",    R.drawable.nothing_icon_background,    3, "Handjet"),
+                  new ThemeItem("sg_light",   "Light",         "Минимализм с острым алым акцентом",            R.drawable.plus_icon_background,       1, "Euclid Circular B"),
               };
 
-              private int resetRow;
-              private int[] presetRows = new int[PRESETS.length];
               private int bottomSpaceRow;
-
-              @Override
-              protected void updateRows() {
-                  super.updateRows();
-                  resetRow = addRow("reset_default");
-                  for (int i = 0; i < PRESETS.length; i++) {
-                      presetRows[i] = addRow("preset_" + i);
-                  }
-                  bottomSpaceRow = addRow();
-              }
-
-              @Override
-              public View createView(Context context) {
-                  View v = super.createView(context);
-                  v.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-                  if (listView != null) {
-                      listView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-                  }
-                  return v;
-              }
 
               @Override
               protected String getActionBarTitle() {
@@ -527,8 +473,12 @@ jobs:
               }
 
               @Override
-              protected String getKey() {
-                  return "spacegram_themes";
+              protected void updateRows() {
+                  rowCount = 0;
+                  for (int i = 0; i < items.length; i++) {
+                      rowCount++;
+                  }
+                  bottomSpaceRow = rowCount++;
               }
 
               @Override
@@ -541,254 +491,169 @@ jobs:
               }
 
               private static StateListDrawable makeThemeButtonBg(int radiusDp) {
-                  int normal = Theme.getColor(Theme.key_featuredStickers_addButton);
-                  int pressed = ColorUtils.blendARGB(normal, Color.BLACK, 0.22f);
-                  GradientDrawable dNorm = new GradientDrawable();
-                  dNorm.setCornerRadius(dp(radiusDp));
-                  dNorm.setColor(normal);
-                  GradientDrawable dPress = new GradientDrawable();
-                  dPress.setCornerRadius(dp(radiusDp));
-                  dPress.setColor(pressed);
+                  int r = AndroidUtilities.dp(radiusDp);
+                  GradientDrawable normal = new GradientDrawable();
+                  normal.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                  normal.setCornerRadius(r);
+
+                  GradientDrawable pressed = new GradientDrawable();
+                  pressed.setColor(Theme.getColor(Theme.key_featuredStickers_addButtonPressed));
+                  pressed.setCornerRadius(r);
+
                   StateListDrawable sld = new StateListDrawable();
-                  sld.addState(new int[]{android.R.attr.state_pressed}, dPress);
-                  sld.addState(new int[]{}, dNorm);
+                  sld.addState(new int[]{android.R.attr.state_pressed}, pressed);
+                  sld.addState(new int[]{}, normal);
                   return sld;
               }
-              private void resetToDefaults() {
-                  SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0);
-                  prefs.edit()
-                       .remove("active_theme_id")
-                       .remove("active_theme_title")
-                       .putInt("font_style", 0)
-                       .apply();
 
-                  TypefaceHelper.resetCustomFont();
+              private void applyThemeSelection(ThemeItem item, boolean isDark) {
                   try {
-                      Theme.ThemeInfo defTheme = Theme.getTheme(Theme.isCurrentThemeNight() ? "Night" : "Day");
-                      if (defTheme != null) {
-                          Theme.applyTheme(defTheme);
-                      }
-                      Theme.createCommonResources(ApplicationLoader.applicationContext);
-                  } catch (Throwable ignored) {}
+                      Context ctx = ApplicationLoader.applicationContext != null ? ApplicationLoader.applicationContext : getParentActivity();
+                      if (ctx == null) return;
 
-                  try {
-                      LauncherIconController.setIcon(LauncherIconController.LauncherIcon.EXTERALESS);
-                  } catch (Throwable ignored) {}
-
-                  if (getParentLayout() != null) {
-                      getParentLayout().rebuildAllFragmentViews(false, false);
-                  }
-                  if (getParentActivity() != null) {
-                      TypefaceHelper.applyFontToViewTree(getParentActivity().getWindow().getDecorView());
-                      Toast.makeText(getParentActivity(), "Стандартные настройки темы восстановлены", Toast.LENGTH_SHORT).show();
-                  }
-              }
-
-              private void showApplyDialog(ThemePreset preset) {
-                  Context ctx = getParentActivity();
-                  if (ctx == null) return;
-
-                  AlertDialog.Builder builder = new AlertDialog.Builder(ctx);
-                  builder.setTitle("Применить «" + preset.title + "»");
-
-                  LinearLayout container = new LinearLayout(ctx);
-                  container.setOrientation(LinearLayout.VERTICAL);
-                  container.setPadding(0, dp(4), 0, dp(4));
-
-                  final AtomicBoolean useDark = new AtomicBoolean(Theme.isCurrentThemeNight());
-
-                  TextSettingsCell modeCell = new TextSettingsCell(ctx);
-                  modeCell.setTextAndValue("Версия палитры", useDark.get() ? "Тёмная" : "Светлая", true);
-                  modeCell.setOnClickListener(v -> {
-                      useDark.set(!useDark.get());
-                      modeCell.setTextAndValue("Версия палитры", useDark.get() ? "Тёмная" : "Светлая", true);
-                  });
-                  container.addView(modeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-
-                  CheckBoxCell cbColors = new CheckBoxCell(ctx, 1);
-                  cbColors.setText("Цвета интерфейса", "Весь клиент и чаты", true, true);
-                  cbColors.setOnClickListener(v -> cbColors.setChecked(!cbColors.isChecked(), true));
-                  container.addView(cbColors, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-
-                  CheckBoxCell cbWallpaper = new CheckBoxCell(ctx, 1);
-                  cbWallpaper.setText("Фон и обои чата", "В тон темы", true, true);
-                  cbWallpaper.setOnClickListener(v -> cbWallpaper.setChecked(!cbWallpaper.isChecked(), true));
-                  container.addView(cbWallpaper, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-
-                  CheckBoxCell cbFont = new CheckBoxCell(ctx, 1);
-                  cbFont.setText("Шрифт темы", preset.fontName, true, true);
-                  cbFont.setOnClickListener(v -> cbFont.setChecked(!cbFont.isChecked(), true));
-                  container.addView(cbFont, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-
-                  CheckBoxCell cbIcon = new CheckBoxCell(ctx, 1);
-                  cbIcon.setText("Иконка приложения", preset.title, true, false);
-                  cbIcon.setOnClickListener(v -> cbIcon.setChecked(!cbIcon.isChecked(), true));
-                  container.addView(cbIcon, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-
-                  builder.setView(container);
-                  builder.setPositiveButton("Применить", (dialog, which) ->
-                          executeApply(preset, useDark.get(), cbColors.isChecked(), cbWallpaper.isChecked(), cbFont.isChecked(), cbIcon.isChecked()));
-                  builder.setNegativeButton("Отмена", null);
-                  AlertDialog dlg = builder.create();
-                  showDialog(dlg);
-                  if (getParentActivity() != null) {
-                      TypefaceHelper.applyFontToViewTree(container);
-                  }
-              }
-
-              private static void applyThemeAsset(String presetId, String title, boolean darkMode, boolean applyColors, boolean applyWallpaper) {
-                  String suffix = darkMode ? "_dark.attheme" : "_light.attheme";
-                  try {
-                      File outFile = new File(ApplicationLoader.getFilesDirFixed(), presetId + suffix);
-                      List<String> filtered = new ArrayList<>();
-                      try (InputStream is = ApplicationLoader.applicationContext.getAssets().open("sg_themes/" + presetId + suffix);
-                           BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                          String line;
-                          while ((line = br.readLine()) != null) {
-                              boolean isWall = line.toLowerCase(Locale.US).startsWith("chat_wallpaper");
-                              if (applyColors && applyWallpaper) {
-                                  filtered.add(line);
-                              } else if (applyColors && !isWall) {
-                                  filtered.add(line);
-                              } else if (applyWallpaper && isWall) {
-                                  filtered.add(line);
-                              }
+                      if ("default".equals(item.id)) {
+                          Theme.ThemeInfo defInfo = Theme.getTheme(isDark ? "Dark Blue" : "Default");
+                          if (defInfo == null) defInfo = Theme.getTheme(isDark ? "Night" : "Day");
+                          if (defInfo != null) {
+                              Theme.applyTheme(defInfo, false);
+                              Theme.saveCurrentTheme(defInfo, false, false, false);
+                          }
+                      } else {
+                          String suffix = isDark ? "_dark.attheme" : "_light.attheme";
+                          String fileName = item.id + suffix;
+                          File outFile = new File(ctx.getFilesDir(), fileName);
+                          try (InputStream is = ctx.getAssets().open("themes/" + fileName);
+                               FileOutputStream fos = new FileOutputStream(outFile)) {
+                              byte[] buf = new byte[4096];
+                              int n;
+                              while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
+                          }
+                          Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
+                          if (applied != null) {
+                              Theme.saveCurrentTheme(applied, false, false, false);
                           }
                       }
-                      try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                          for (String l : filtered) {
-                              fos.write(l.getBytes(StandardCharsets.UTF_8));
-                              fos.write(10);
-                          }
+
+                      ctx.getSharedPreferences("spacegram_prefs", 0).edit()
+                          .putInt("font_style", item.fontMode)
+                          .putString("active_theme_id", item.id)
+                          .apply();
+
+                      AndroidUtilities.resetCustomFont();
+                      if (parentLayout != null) {
+                          parentLayout.rebuildAllFragmentViews(true, true);
+                          AndroidUtilities.applyFontToViewTree(parentLayout.getView());
                       }
-                      int i0 = 0, i1 = 1, i3 = 3;
-                      for (Method m : Theme.class.getDeclaredMethods()) {
-                          if ("applyThemeFile".equals(m.getName()) && m.getParameterCount() == 4) {
-                              Class<?>[] p = m.getParameterTypes();
-                              if (p[i0] == File.class && p[i1] == String.class && p[i3] == boolean.class) {
-                                  m.setAccessible(true);
-                                  m.invoke(null, outFile, title + (darkMode ? " Dark" : " Light"), null, false);
-                                  break;
-                              }
-                          }
+                      if (listView != null && listView.getAdapter() != null) {
+                          listView.getAdapter().notifyDataSetChanged();
                       }
                   } catch (Throwable ignored) {}
               }
-              private void executeApply(ThemePreset preset, boolean darkMode, boolean applyColors, boolean applyWallpaper, boolean applyFont, boolean applyIcon) {
-                  SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0);
 
-                  if (applyColors || applyWallpaper) {
-                      prefs.edit()
-                           .putString("active_theme_id", preset.id)
-                           .putString("active_theme_title", preset.title)
-                           .putBoolean("active_apply_colors", applyColors)
-                           .putBoolean("active_apply_wallpaper", applyWallpaper)
-                           .apply();
-                      applyThemeAsset(preset.id, preset.title, darkMode, applyColors, applyWallpaper);
-                  }
-
-                  if (applyFont) {
-                      prefs.edit().putInt("font_style", preset.fontMode).apply();
-                      TypefaceHelper.resetCustomFont();
-                      try {
-                          Theme.createCommonResources(ApplicationLoader.applicationContext);
-                      } catch (Throwable ignored) {}
-                      if (getParentLayout() != null) {
-                          getParentLayout().rebuildAllFragmentViews(false, false);
-                      }
-                      if (getParentActivity() != null) {
-                          TypefaceHelper.applyFontToViewTree(getParentActivity().getWindow().getDecorView());
-                      }
-                  }
-
-                  if (applyIcon) {
-                      try {
-                          LauncherIconController.LauncherIcon target = LauncherIconController.LauncherIcon.valueOf(preset.iconEnum);
-                          LauncherIconController.setIcon(target);
-                      } catch (Throwable ignored) {}
-                  }
-
-                  Toast.makeText(getParentActivity(), "Тема «" + preset.title + "» применена", Toast.LENGTH_SHORT).show();
-              }
-
-              private static class ThemeCardCell extends FrameLayout {
-                  private final LinearLayout card;
+              private class ThemeCardView extends LinearLayout {
                   private final ImageView iconView;
                   private final TextView titleView;
                   private final TextView descView;
-                  private final TextView buttonView;
+                  private final TextView fontBadge;
+                  private final TextView darkBtn;
+                  private final TextView lightBtn;
+                  private ThemeItem currentItem;
 
-                  public ThemeCardCell(Context context) {
+                  ThemeCardView(Context context) {
                       super(context);
-                      setPadding(dp(12), dp(5), dp(12), dp(5));
-                      setClickable(false);
-                      setFocusable(false);
+                      setOrientation(VERTICAL);
+                      setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
 
-                      card = new LinearLayout(context);
-                      card.setOrientation(LinearLayout.HORIZONTAL);
-                      card.setGravity(Gravity.CENTER_VERTICAL);
-                      card.setPadding(dp(14), dp(12), dp(14), dp(12));
-                      card.setClickable(false);
-                      card.setFocusable(false);
-                      GradientDrawable cardBg = new GradientDrawable();
-                      cardBg.setCornerRadius(dp(14));
-                      cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-                      card.setBackground(cardBg);
-                      addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                      LinearLayout topRow = new LinearLayout(context);
+                      topRow.setOrientation(HORIZONTAL);
+                      topRow.setGravity(Gravity.CENTER_VERTICAL);
 
                       iconView = new ImageView(context);
                       iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                      iconView.setClipToOutline(true);
-                      iconView.setOutlineProvider(new ViewOutlineProvider() {
-                          @Override
-                          public void getOutline(View view, Outline outline) {
-                              outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(12));
-                          }
-                      });
-                      card.addView(iconView, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
+                      topRow.addView(iconView, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
 
                       LinearLayout textCol = new LinearLayout(context);
-                      textCol.setOrientation(LinearLayout.VERTICAL);
-                      card.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+                      textCol.setOrientation(VERTICAL);
 
-                      titleView = new TextView(context);
-                      titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+                                            titleView = new TextView(context);
+                      titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                       titleView.setTypeface(AndroidUtilities.bold());
-                      titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                      titleView.setSingleLine(true);
+                      titleView.setEllipsize(TextUtils.TruncateAt.END);
                       textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
                       descView = new TextView(context);
                       descView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                      descView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                      descView.setMaxLines(2);
+                      descView.setEllipsize(TextUtils.TruncateAt.END);
                       textCol.addView(descView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
-                      buttonView = new TextView(context);
-                      buttonView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-                      buttonView.setTypeface(AndroidUtilities.bold());
-                      buttonView.setTextColor(Color.WHITE);
-                      buttonView.setGravity(Gravity.CENTER);
-                      buttonView.setPadding(dp(12), dp(6), dp(12), dp(6));
-                      card.addView(buttonView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+                      fontBadge = new TextView(context);
+                      fontBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+                      textCol.addView(fontBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+
+                      topRow.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
+                      addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+                      LinearLayout btnRow = new LinearLayout(context);
+                      btnRow.setOrientation(HORIZONTAL);
+
+                      darkBtn = new TextView(context);
+                      darkBtn.setGravity(Gravity.CENTER);
+                      darkBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                      darkBtn.setTypeface(AndroidUtilities.bold());
+                      darkBtn.setOnClickListener(v -> { if (currentItem != null) applyThemeSelection(currentItem, true); });
+                      btnRow.addView(darkBtn, LayoutHelper.createLinear(0, 34, 1.0f, 0, 0, 5, 0));
+
+                      lightBtn = new TextView(context);
+                      lightBtn.setGravity(Gravity.CENTER);
+                      lightBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                      lightBtn.setTypeface(AndroidUtilities.bold());
+                      lightBtn.setOnClickListener(v -> { if (currentItem != null) applyThemeSelection(currentItem, false); });
+                      btnRow.addView(lightBtn, LayoutHelper.createLinear(0, 34, 1.0f, 5, 0, 0, 0));
+
+                      addView(btnRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
                   }
 
-                  public void bind(int iconRes, String title, String teaser, String btnLabel, OnClickListener onBtnClick) {
-                      GradientDrawable cardBg = new GradientDrawable();
-                      cardBg.setCornerRadius(dp(14));
-                      cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-                      card.setBackground(cardBg);
+                  void bind(ThemeItem item) {
+                      this.currentItem = item;
+                      boolean isDefault = "default".equals(item.id);
+                      if (isDefault || item.iconRes == 0) {
+                          iconView.setVisibility(GONE);
+                      } else {
+                          iconView.setVisibility(VISIBLE);
+                          Bitmap bmp = BitmapFactory.decodeResource(getResources(), item.iconRes);
+                          if (bmp != null) iconView.setImageBitmap(bmp);
+                      }
 
-                      iconView.setImageResource(iconRes);
-                      titleView.setText(title);
-                      descView.setText(teaser);
-                      buttonView.setText(btnLabel);
-                      buttonView.setBackground(makeThemeButtonBg(14));
-                      buttonView.setOnClickListener(onBtnClick);
-                      TypefaceHelper.applyFontToViewTree(this);
+                      titleView.setText(item.title);
+                      titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                      titleView.setTypeface(AndroidUtilities.bold());
+
+                      descView.setText(item.desc);
+                      descView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                      descView.setTypeface(AndroidUtilities.getTypeface(""));
+
+                      fontBadge.setText("Шрифт: " + item.fontLabel);
+                      fontBadge.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+
+                      darkBtn.setText(isDefault ? "Сбросить (Тёмная)" : "Тёмная тема");
+                      darkBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+                      darkBtn.setBackground(makeThemeButtonBg(9));
+
+                      lightBtn.setText(isDefault ? "Сбросить (Светлая)" : "Светлая тема");
+                      lightBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+                      lightBtn.setBackground(makeThemeButtonBg(9));
+
+                      GradientDrawable cardBg = new GradientDrawable();
+                      cardBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                      cardBg.setCornerRadius(AndroidUtilities.dp(14));
+                      setBackground(cardBg);
                   }
               }
 
               private class ListAdapter extends BaseListAdapter {
-                  public ListAdapter(Context context) {
+                  ListAdapter(Context context) {
                       super(context);
                   }
 
@@ -796,34 +661,24 @@ jobs:
                   @Override
                   public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                       if (viewType == 100) {
-                          ThemeCardCell cell = new ThemeCardCell(mContext);
-                          cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                          return new RecyclerView.ViewHolder(cell) {};
+                          FrameLayout wrap = new FrameLayout(mContext);
+                          wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                          wrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(5), AndroidUtilities.dp(12), AndroidUtilities.dp(5));
+                          ThemeCardView card = new ThemeCardView(mContext);
+                          wrap.addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                          return new RecyclerListView.Holder(wrap);
                       }
                       return super.onCreateViewHolder(parent, viewType);
                   }
 
                   @Override
-                  public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
-                      if (holder.getItemViewType() == 100) {
-                          ThemeCardCell cell = (ThemeCardCell) holder.itemView;
-                          if (position == resetRow) {
-                              cell.bind(R.drawable.exteraless_icon_background, "По умолчанию", "Сбросить тему, шрифт и иконку до начальных", "Сбросить", v -> resetToDefaults());
-                              return;
-                          }
-                          for (int i = 0; i < presetRows.length; i++) {
-                              if (position == presetRows[i]) {
-                                  final ThemePreset p = PRESETS[i];
-                                  cell.bind(p.iconRes, p.title, p.teaser, "Применить", v -> showApplyDialog(p));
-                                  break;
-                              }
-                          }
+                  public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                      if (holder.getItemViewType() == 100 && position >= 0 && position < items.length) {
+                          FrameLayout wrap = (FrameLayout) holder.itemView;
+                          ((ThemeCardView) wrap.getChildAt(0)).bind(items[position]);
+                      } else {
+                          super.onBindViewHolder(holder, position);
                       }
-                  }
-
-                  @Override
-                  public boolean isEnabled(RecyclerView.ViewHolder holder) {
-                      return false;
                   }
 
                   @Override
@@ -833,8 +688,12 @@ jobs:
                   }
               }
           }
-          ''')
+          '''
+          os.makedirs("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless", exist_ok=True)
+          with open("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless/SpaceGramThemesActivity.java", "w", encoding="utf-8") as f:
+              f.write(themes_java)
 
+                                            
           # 5. Экран "О форке" (сборка адресов через Uri.Builder + Browser.openUrl)
           fork_activity_path = "TMessagesProj/src/main/java/app/exteraless/settings/ForkInfoActivity.java"
           with open(fork_activity_path, "w", encoding="utf-8") as f:
@@ -882,7 +741,7 @@ jobs:
 
               @Override
               protected String getKey() {
-                  return "spacegram_fork_info";
+                  return "ZetraGram_fork_info";
               }
 
               @Override
@@ -961,53 +820,36 @@ jobs:
           }
           ''')
 
-          # 6. Настройки SpaceGram ("Темы" + "О форке")
-          def patch_settings(s):
-              s = s.replace('getMessagesController().openByUserName("exteraless", this, 1);',
-                            'getMessagesController().openByUserName("SpaceGram_Client", this, 1);')
-              s = s.replace('"@exteraless"', '"@SpaceGram_Client"')
-              s = s.replace('exteraless/exteraless', 'rowwwex/SpaceGram')
-              s = s.replace('private int chatsRow;',
-                            'private int themesRow;\n    private int chatsRow;')
-              s = s.replace('chatsRow = addRow("chats");',
-                            'themesRow = addRow("themes");\n        chatsRow = addRow("chats");')
-              s = s.replace('if (position == chatsRow) {',
-                            'if (position == themesRow) { presentFragment(new SpaceGramThemesActivity()); } else if (position == chatsRow) {', 1)
-              s = 'if (position == themesRow) { cell.setTextAndIcon("Темы", R.drawable.msg_theme, true); } else if (position == chatsRow) {'.join(s.rsplit('if (position == chatsRow) {', 1))
-              s = s.replace('designStudioRow = addRow("designStudio");',
-                            'designStudioRow = -1;')
-              s = s.replace('getMessagesController().openByUserName("the8055u", this, 1);',
-                            'presentFragment(new ForkInfoActivity());')
-              s = s.replace('cell.setText(getString(R.string.OpenExteraDesignSection));',
-                            'cell.setText("О моде");')
-              s = s.replace('cell.setTextAndValueAndIcon(getString(R.string.OpenExteraDesigner),\n                                "@the8055u", R.drawable.msg_theme, true);',
-                            'cell.setTextAndIcon("О форке", R.drawable.msg_info, false);')
-              return s
+          # 6. Пункт "Настройки ZetraGram"
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
+                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless/ExteraSettingsActivity.java",
+                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\"")
+                                .replace("LocaleController.getString(R.string.AboutExtera)", "\"О форке\""))
 
-          patch_file("TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java", patch_settings)
-
-          # 7. Иконки + названия + сетка 4x4
-          res_dir = "TMessagesProj/src/main/res"
-          xxx_dir = os.path.join(res_dir, "drawable-xxxhdpi")
-
-          spaced = os.path.join(xxx_dir, "ic_spacegram_ 1.png")
-          fixed1 = os.path.join(xxx_dir, "ic_spacegram_1.png")
-          if os.path.exists(spaced) and not os.path.exists(fixed1):
-              os.rename(spaced, fixed1)
-
-          slots = [
-              ("exteraless", "SpaceGram"),
-              ("blueprint", "Glitch"),
-              ("red", "Cyan Orbit"),
-              ("nya", "Emerald"),
-              ("ayu", "Pixel Classic"),
-              ("quack", "Pixel Emerald"),
-              ("go", "Sunset"),
-              ("hand", "BSOD"),
-              ("mono", "Cyber"),
-              ("nothing", "Nothing"),
-              ("plus", "Light")
-          ]
+          # 7. Названия иконок
+          icon_names = {
+              "Exteraless": "ZetraGram",
+              "Blueprint": "Glitch",
+              "Red": "Cyan Orbit",
+              "Nya": "Mint Pulse",
+              "Ayu": "Forest",
+              "Quack": "Jade",
+              "Go": "Sunset",
+              "Hand": "BSOD",
+              "Mono": "Cyber",
+              "Nothing": "Nothing",
+              "Plus": "Light",
+          }
+          for old_n, new_n in icon_names.items():
+              for root, _, files in os.walk("TMessagesProj/src/main/res"):
+                  for fn in files:
+                      if fn.startswith("strings") and fn.endswith(".xml"):
+                          p = os.path.join(root, fn)
+                          patch_file(p, lambda s, o=old_n, n=new_n: re.sub(rf'(name="AppIcon{o}"[^>]*>)[^<]+<', rf'\g<1>{n}<', s))
+          EOF
 
           empty_fg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
 
