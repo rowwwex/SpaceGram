@@ -933,11 +933,11 @@ jobs:
       - name: Release Build
         env:
           COMMIT_ID: ${{ github.sha }}
+          NATIVE_TARGET: arm64-v8a
         run: |
           export BUILD_TIMESTAMP=$(date +%s)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
-          ./gradlew TMessagesProj:assembleRelease -x uploadCrashlyticsMappingFileRelease -PBUILD_COMMIT_ID="$COMMIT_ID" -PBUILD_TIMESTAMP="$BUILD_TIMESTAMP" -PNATIVE_TARGET=arm64-v8a
-
+          ./gradlew TMessagesProj:assembleRelease -x uploadCrashlyticsMappingFileRelease -PBUILD_COMMIT_ID="$COMMIT_ID" -PBUILD_TIMESTAMP="$BUILD_TIMESTAMP"
       - name: Upload arm64-v8a Artifact
         uses: actions/upload-artifact@v7
         with:
