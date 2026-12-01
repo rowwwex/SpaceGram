@@ -82,7 +82,7 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-          # 0.1 Генерация всех 11 иконок ZetraGram из TMessagesProj/src/main/assets/zg_base.png
+          # 0.1 Генерация всех 11 иконок ZetraGram (с отступами под круглую маску и удалением старых XML)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
@@ -101,18 +101,43 @@ jobs:
                   ("nothing_icon_background",    ("#0A0A0A", "#F4F4F5")),
                   ("plus_icon_background",       ("#F5F0E6", "#DC2626")),
               ]
+              nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
+              os.makedirs(nodpi_dir, exist_ok=True)
               for res_name, pal in icon_palettes:
                   if pal is None:
-                      out_im = base_im.copy()
+                      raw_im = base_im.copy()
                   else:
                       c_dark, c_light = pal
-                      out_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
+                      raw_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
+                  # Делаем безопасный отступ под круглую маску Android (74% по центру)
+                  bg_color = raw_im.getpixel((4, 4))
+                  padded_im = Image.new("RGB", (512, 512), bg_color)
+                  inner = raw_im.resize((380, 380), Image.LANCZOS)
+                  padded_im.paste(inner, (66, 66))
+
+                  prefix = res_name.replace("_icon_background", "")
+                  padded_im.save(os.path.join(nodpi_dir, res_name + ".png"))
                   for d in os.listdir(res_dir):
                       if d.startswith(("drawable", "mipmap")):
-                          target_png = os.path.join(res_dir, d, res_name + ".png")
-                          if os.path.exists(target_png):
-                              sz = Image.open(target_png).size
-                              out_im.resize(sz, Image.LANCZOS).save(target_png)
+                          old_bg_xml = os.path.join(res_dir, d, res_name + ".xml")
+                          if os.path.exists(old_bg_xml):
+                              os.remove(old_bg_xml)
+                          for cand in (res_name + ".png", prefix + "_icon.png", prefix + "_icon_round.png"):
+                              target_png = os.path.join(res_dir, d, cand)
+                              if os.path.exists(target_png):
+                                  sz = Image.open(target_png).size
+                                  padded_im.resize(sz, Image.LANCZOS).save(target_png)
+                          if prefix == "exteraless":
+                              for ic in ("ic_launcher.png", "ic_launcher_round.png"):
+                                  target_ic = os.path.join(res_dir, d, ic)
+                                  if os.path.exists(target_ic):
+                                      sz = Image.open(target_ic).size
+                                      raw_im.resize(sz, Image.LANCZOS).save(target_ic)
+                          fg_xml = os.path.join(res_dir, d, prefix + "_icon_foreground.xml")
+                          if os.path.exists(fg_xml):
+                              with open(fg_xml, "w", encoding="utf-8") as f:
+                                  f.write('<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
+
           from fontTools.ttLib import TTFont
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
