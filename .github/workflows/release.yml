@@ -867,7 +867,7 @@ jobs:
           }
           ''')
 
-          # 6. Кнопки "Темы", "О форке", @ZetraGram и чистка меню настроек (автопоиск файла)
+          # 6. Кнопки "Темы", "О форке", @ZetraGram и скрытие блока "Дизайн"
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
                   if fn.endswith((".java", ".kt")):
@@ -884,22 +884,15 @@ jobs:
                               s = s.replace("AboutExteraActivity()", "app.exteraless.settings.ForkInfoActivity()")
                               s = s.replace("LocaleController.getString(R.string.AboutExtera)", "\"О форке\"")
                               s = s.replace("private int generalRow;", "private int sgThemesRow;\n    private int generalRow;")
-                              s = s.replace("private var generalRow", "private var sgThemesRow = -1\n    private var generalRow")
-                              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);?)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
+                              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
+                              s = re.sub(r'\b(designHeaderRow|designStudioRow|designersRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
                               s = s.replace("if (position == generalRow) {",
                                             "if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == generalRow) {", 1)
-                              s = s.replace("position == generalRow ->",
-                                            "position == sgThemesRow -> presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity())\n            position == generalRow ->", 1)
                               s = s.replace("if (position == generalRow) {",
                                             "if (position == sgThemesRow) {\n                        cell.setTextAndIcon(\"Темы\", R.drawable.msg_theme, true);\n                    } else if (position == generalRow) {", 1)
-                              out_lines = []
-                              for ln in s.splitlines():
-                                  if any(k in ln for k in ("the8055u", "BlueprintDsgn", "DesignStudio", "designStudioRow", "designersRow", "iconsRow", "designHeaderRow", "designDividerRow")):
-                                      continue
-                                  out_lines.append(ln)
-                              return "\n".join(out_lines)
+                              return s
                           patch_file(p, patch_main_prefs)
-                          
+                                    
           # 7. Названия иконок
           icon_names = {
               "Exteraless": "ZetraGram",
