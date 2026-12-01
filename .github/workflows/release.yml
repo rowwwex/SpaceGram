@@ -82,51 +82,71 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-          # 0.1 Генерация всех 11 иконок ZetraGram (с отступами под круглую маску и удалением старых XML)
+          # 0.1 Генерация всех 11 иконок ZetraGram через adaptive-icon XML (100% замена без старого <)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
               base_im = Image.open(base_icon_path).convert("RGB")
               gray_im = ImageOps.grayscale(base_im)
               icon_palettes = [
-                  ("exteraless_icon_background", None),
-                  ("blueprint_icon_background",  ("#18060A", "#E11D48")),
-                  ("red_icon_background",        ("#06181E", "#22D3EE")),
-                  ("nya_icon_background",        ("#071C14", "#34D399")),
-                  ("ayu_icon_background",        ("#0D1A0B", "#4ADE80")),
-                  ("quack_icon_background",      ("#061C17", "#10B981")),
-                  ("go_icon_background",         ("#1E1005", "#FB923C")),
-                  ("hand_icon_background",       ("#081226", "#3B82F6")),
-                  ("mono_icon_background",       ("#130824", "#A855F7")),
-                  ("nothing_icon_background",    ("#0A0A0A", "#F4F4F5")),
-                  ("plus_icon_background",       ("#F5F0E6", "#DC2626")),
+                  ("ic_launcher",    None),
+                  ("blueprint_icon", ("#18060A", "#E11D48")),
+                  ("red_icon",       ("#06181E", "#22D3EE")),
+                  ("nya_icon",       ("#071C14", "#34D399")),
+                  ("ayu_icon",       ("#0D1A0B", "#4ADE80")),
+                  ("quack_icon",     ("#061C17", "#10B981")),
+                  ("go_icon",        ("#1E1005", "#FB923C")),
+                  ("hand_icon",      ("#081226", "#3B82F6")),
+                  ("mono_icon",      ("#130824", "#A855F7")),
+                  ("nothing_icon",   ("#0A0A0A", "#F4F4F5")),
+                  ("plus_icon",      ("#F5F0E6", "#DC2626")),
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
+              anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
               os.makedirs(nodpi_dir, exist_ok=True)
-              for res_name, pal in icon_palettes:
+              os.makedirs(anydpi_dir, exist_ok=True)
+
+              for alias_name, pal in icon_palettes:
                   if pal is None:
                       raw_im = base_im.copy()
                   else:
                       c_dark, c_light = pal
                       raw_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
-                  # Делаем безопасный отступ под круглую маску Android (74% по центру)
-                  bg_color = raw_im.getpixel((4, 4))
-                  padded_im = Image.new("RGB", (512, 512), bg_color)
-                  inner = raw_im.resize((380, 380), Image.LANCZOS)
-                  padded_im.paste(inner, (66, 66))
 
-                  prefix = res_name.replace("_icon_background", "")
-                  padded_im.save(os.path.join(nodpi_dir, res_name + ".png"))
-                  for d in os.listdir(res_dir):
-                      if d.startswith(("drawable", "mipmap")):
-                          old_bg_xml = os.path.join(res_dir, d, res_name + ".xml")
-                          if os.path.exists(old_bg_xml):
-                              os.remove(old_bg_xml)
-                          for cand in (res_name + ".png", prefix + "_icon.png", prefix + "_icon_round.png"):
-                              target_png = os.path.join(res_dir, d, cand)
-                              if os.path.exists(target_png):
-                                  sz = Image.open(target_png).size
-                                  padded_im.resize(sz, Image.LANCZOS).save(target_png)
+                  bg_rgb = raw_im.getpixel((4, 4))
+                  bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
+                  padded_im = Image.new("RGB", (512, 512), bg_rgb)
+                  padded_im.paste(raw_im.resize((376, 376), Image.LANCZOS), (68, 68))
+
+                  fg_name = f"zg_fg_{alias_name}"
+                  bg_name = f"zg_bg_{alias_name}"
+                  padded_im.save(os.path.join(nodpi_dir, fg_name + ".png"))
+                  with open(os.path.join(nodpi_dir, bg_name + ".xml"), "w", encoding="utf-8") as f:
+                      f.write(f'<shape xmlns:android="http://android.com"><solid android:color="{bg_hex}"/></shape>\n')
+
+                  adaptive_xml = (
+                      '<?xml version="1.0" encoding="utf-8"?>\n'
+                      '<adaptive-icon xmlns:android="http://android.com">\n'
+                      f'    <background android:drawable="@drawable/{bg_name}"/>\n'
+                      f'    <foreground android:drawable="@drawable/{fg_name}"/>\n'
+                      '</adaptive-icon>\n'
+                  )
+                  targets = [alias_name, alias_name + "_round"]
+                  if alias_name == "ic_launcher":
+                      targets += ["exteraless_icon", "exteraless_icon_round"]
+                  for t_name in targets:
+                      with open(os.path.join(anydpi_dir, t_name + ".xml"), "w", encoding="utf-8") as f:
+                          f.write(adaptive_xml)
+                      for d in os.listdir(res_dir):
+                          if d.startswith(("drawable", "mipmap")) and d != "mipmap-anydpi-v26":
+                              p_png = os.path.join(res_dir, d, t_name + ".png")
+                              if os.path.exists(p_png):
+                                  sz = Image.open(p_png).size
+                                  raw_im.resize(sz, Image.LANCZOS).save(p_png)
+                              p_fg = os.path.join(res_dir, d, t_name.replace("_round", "") + "_foreground.png")
+                              if os.path.exists(p_fg):
+                                  sz = Image.open(p_fg).size
+                                  padded_im.resize(sz, Image.LANCZOS).save(p_fg)
                           if prefix == "exteraless":
                               for ic in ("ic_launcher.png", "ic_launcher_round.png"):
                                   target_ic = os.path.join(res_dir, d, ic)
@@ -857,35 +877,39 @@ jobs:
           }
           ''')
 
-          # 6. Кнопки "Темы", "О форке", @ZetraGram и чистка меню настроек
-          patch_file("TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
-                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
-          patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
-                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
-
-          def patch_extera_settings(s):
-              s = s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\"")
-              s = s.replace("@exteraless", "@ZetraGram").replace('"exteraless"', '"ZetraGram"')
-              s = s.replace("exteraless/exteraless", "rowwwex/ZetraGram")
-              s = s.replace("private int generalRow;", "private int sgThemesRow;\n    private int generalRow;")
-              s = s.replace("private int sourceCodeRow;", "private int sourceCodeRow;\n    private int forkInfoRow;")
-              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
-              s = re.sub(r'(sourceCodeRow\s*=\s*addRow\([^)]*\);)', r'\1\n        forkInfoRow = addRow("forkInfo");', s, count=1)
-              s = s.replace("if (position == generalRow) {",
-                            "if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {", 1)
-              s = s.replace("if (position == generalRow) {",
-                            "if (position == sgThemesRow) {\n                        cell.setTextAndIcon(\"Темы\", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon(\"О форке\", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {", 1)
-              out_lines = []
-              for ln in s.splitlines():
-                  if any(k in ln for k in ("the8055u", "BlueprintDsgn", "DesignStudio", "designStudioRow", "designersRow", "iconsRow", "designHeaderRow", "designDividerRow")):
-                      continue
-                  out_lines.append(ln)
-              return "\n".join(out_lines)
-
+          # 6. Кнопки "Темы", "О форке", @ZetraGram и чистка меню настроек (автопоиск файла)
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
-              if "ExteraSettingsActivity.java" in files:
-                  patch_file(os.path.join(root, "ExteraSettingsActivity.java"), patch_extera_settings)
-
+              for fn in files:
+                  if fn.endswith((".java", ".kt")):
+                      p = os.path.join(root, fn)
+                      with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                          content = f.read()
+                      if "ExteraSettings" in content:
+                          patch_file(p, lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
+                      if "the8055u" in content or "BlueprintDsgn" in content:
+                          def patch_main_prefs(s):
+                              s = s.replace("@exteraless", "@ZetraGram").replace('"exteraless"', '"ZetraGram"')
+                              s = s.replace("exteraless/exteraless", "rowwwex/ZetraGram")
+                              s = s.replace("new AboutExteraActivity()", "new app.exteraless.settings.ForkInfoActivity()")
+                              s = s.replace("AboutExteraActivity()", "app.exteraless.settings.ForkInfoActivity()")
+                              s = s.replace("LocaleController.getString(R.string.AboutExtera)", "\"О форке\"")
+                              s = s.replace("private int generalRow;", "private int sgThemesRow;\n    private int generalRow;")
+                              s = s.replace("private var generalRow", "private var sgThemesRow = -1\n    private var generalRow")
+                              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);?)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
+                              s = s.replace("if (position == generalRow) {",
+                                            "if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == generalRow) {", 1)
+                              s = s.replace("position == generalRow ->",
+                                            "position == sgThemesRow -> presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity())\n            position == generalRow ->", 1)
+                              s = s.replace("if (position == generalRow) {",
+                                            "if (position == sgThemesRow) {\n                        cell.setTextAndIcon(\"Темы\", R.drawable.msg_theme, true);\n                    } else if (position == generalRow) {", 1)
+                              out_lines = []
+                              for ln in s.splitlines():
+                                  if any(k in ln for k in ("the8055u", "BlueprintDsgn", "DesignStudio", "designStudioRow", "designersRow", "iconsRow", "designHeaderRow", "designDividerRow")):
+                                      continue
+                                  out_lines.append(ln)
+                              return "\n".join(out_lines)
+                          patch_file(p, patch_main_prefs)
+                          
           # 7. Названия иконок
           icon_names = {
               "Exteraless": "ZetraGram",
