@@ -147,6 +147,11 @@ jobs:
                               if os.path.exists(p_fg):
                                   sz = Image.open(p_fg).size
                                   padded_im.resize(sz, Image.LANCZOS).save(p_fg)
+                              for fg_cand in (t_name.replace("_round", "") + "_foreground.xml", alias_name.replace("_icon", "") + "_foreground.xml"):
+                                  fg_xml = os.path.join(res_dir, d, fg_cand)
+                                  if os.path.exists(fg_xml):
+                                      with open(fg_xml, "w", encoding="utf-8") as f:
+                                          f.write('<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
           from fontTools.ttLib import TTFont
           from fontTools.pens.transformPen import TransformPen
@@ -867,32 +872,34 @@ jobs:
           }
           ''')
 
-          # 6. Кнопки "Темы", "О форке", @ZetraGram и скрытие блока "Дизайн"
+          # 6. Кнопки "Темы", "О форке", @ZetraGram, rowwwex/ZetraGram и скрытие блока "Дизайн"
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
                   if fn.endswith((".java", ".kt")):
                       p = os.path.join(root, fn)
                       with open(p, "r", encoding="utf-8", errors="ignore") as f:
                           content = f.read()
-                      if "ExteraSettings" in content:
-                          patch_file(p, lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
-                      if "the8055u" in content or "BlueprintDsgn" in content:
-                          def patch_main_prefs(s):
-                              s = s.replace("@exteraless", "@ZetraGram").replace('"exteraless"', '"ZetraGram"')
-                              s = s.replace("exteraless/exteraless", "rowwwex/ZetraGram")
-                              s = s.replace("new AboutExteraActivity()", "new app.exteraless.settings.ForkInfoActivity()")
-                              s = s.replace("AboutExteraActivity()", "app.exteraless.settings.ForkInfoActivity()")
-                              s = s.replace("LocaleController.getString(R.string.AboutExtera)", "\"О форке\"")
-                              s = s.replace("private int generalRow;", "private int sgThemesRow;\n    private int generalRow;")
-                              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
-                              s = re.sub(r'\b(designHeaderRow|designStudioRow|designersRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
-                              s = re.sub(r'if\s*\(\s*position\s*==\s*generalRow\s*\)\s*\{\s*presentFragment\(',
-                                         'if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == generalRow) {\n            presentFragment(', s, count=1)
-                              s = re.sub(r'(TextCell\s+(\w+)\s*=\s*\(TextCell\)\s*holder\.itemView;)',
-                                         r'\1\n                    if (position == sgThemesRow) { \2.setTextAndIcon("Темы", R.drawable.msg_theme, true); break; }', s, count=1)
+                      if "ExteraSettings" in content or "OpenExtera" in content:
+                          patch_file(p, lambda s: s.replace("getString(R.string.OpenExtera)", "\"Настройки ZetraGram\"")
+                                                   .replace("LocaleController.getString(R.string.OpenExtera)", "\"Настройки ZetraGram\"")
+                                                   .replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
+                      if "OpenExteraSettingsActivity" in fn:
+                          def patch_open_extera(s):
+                              s = s.replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
+                              s = s.replace('"@exteraless"', '"@ZetraGram"')
+                              s = s.replace('exteraless/exteraless', 'rowwwex/ZetraGram')
+                              s = s.replace('private int generalRow;', 'private int sgThemesRow;\n    private int generalRow;')
+                              s = s.replace('private int sourceRow;', 'private int sourceRow;\n    private int forkInfoRow;')
+                              s = s.replace('generalRow = addRow("general");', 'sgThemesRow = addRow("sg_themes");\n        generalRow = addRow("general");')
+                              s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        forkInfoRow = addRow("forkInfo");')
+                              s = re.sub(r'\b(designHeaderRow|designerRow|designersRow|designStudioRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
+                              s = s.replace('if (position == generalRow) {',
+                                            'if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {', 1)
+                              s = s.replace('if (position == generalRow) {',
+                                            'if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Темы", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', 1)
                               return s
-                          patch_file(p, patch_main_prefs)
-                                    
+                          patch_file(p, patch_open_extera)
+
           # 7. Названия иконок
           icon_names = {
               "Exteraless": "ZetraGram",
