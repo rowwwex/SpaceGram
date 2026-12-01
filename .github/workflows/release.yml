@@ -428,8 +428,12 @@ jobs:
                                          "actionBar.setTitle(\"ZetraGram\");")
                                 .replace("actionBar.setTitle(LocaleController.getString(R.string.AppName));",
                                          "actionBar.setTitle(\"ZetraGram\");"))
-          
-           # 4. Экран "Темы" (раздельные карточки, сохранение темы, сброс без иконки)
+          for root, _, files in os.walk("TMessagesProj/src/main/java"):
+              if "ExteraConfig.java" in files:
+                  patch_file(os.path.join(root, "ExteraConfig.java"),
+                             lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
+
+          # 4. Экран "Темы" (раздельные карточки, сохранение темы, сброс без иконки)
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
           import android.content.Context;
