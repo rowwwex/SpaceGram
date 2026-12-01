@@ -857,14 +857,34 @@ jobs:
           }
           ''')
 
-          # 6. Пункт "Настройки ZetraGram"
+          # 6. Кнопки "Темы", "О форке", @ZetraGram и чистка меню настроек
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
                      lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
                      lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
-          patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless/ExteraSettingsActivity.java",
-                     lambda s: s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\"")
-                                .replace("LocaleController.getString(R.string.AboutExtera)", "\"О форке\""))
+
+          def patch_extera_settings(s):
+              s = s.replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\"")
+              s = s.replace("@exteraless", "@ZetraGram").replace('"exteraless"', '"ZetraGram"')
+              s = s.replace("exteraless/exteraless", "rowwwex/ZetraGram")
+              s = s.replace("private int generalRow;", "private int sgThemesRow;\n    private int generalRow;")
+              s = s.replace("private int sourceCodeRow;", "private int sourceCodeRow;\n    private int forkInfoRow;")
+              s = re.sub(r'(generalRow\s*=\s*addRow\([^)]*\);)', r'sgThemesRow = addRow("sg_themes");\n        \1', s, count=1)
+              s = re.sub(r'(sourceCodeRow\s*=\s*addRow\([^)]*\);)', r'\1\n        forkInfoRow = addRow("forkInfo");', s, count=1)
+              s = s.replace("if (position == generalRow) {",
+                            "if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {", 1)
+              s = s.replace("if (position == generalRow) {",
+                            "if (position == sgThemesRow) {\n                        cell.setTextAndIcon(\"Темы\", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon(\"О форке\", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {", 1)
+              out_lines = []
+              for ln in s.splitlines():
+                  if any(k in ln for k in ("the8055u", "BlueprintDsgn", "DesignStudio", "designStudioRow", "designersRow", "iconsRow", "designHeaderRow", "designDividerRow")):
+                      continue
+                  out_lines.append(ln)
+              return "\n".join(out_lines)
+
+          for root, _, files in os.walk("TMessagesProj/src/main/java"):
+              if "ExteraSettingsActivity.java" in files:
+                  patch_file(os.path.join(root, "ExteraSettingsActivity.java"), patch_extera_settings)
 
           # 7. Названия иконок
           icon_names = {
