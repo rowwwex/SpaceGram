@@ -147,21 +147,11 @@ jobs:
                               if os.path.exists(p_fg):
                                   sz = Image.open(p_fg).size
                                   padded_im.resize(sz, Image.LANCZOS).save(p_fg)
-                          if prefix == "exteraless":
-                              for ic in ("ic_launcher.png", "ic_launcher_round.png"):
-                                  target_ic = os.path.join(res_dir, d, ic)
-                                  if os.path.exists(target_ic):
-                                      sz = Image.open(target_ic).size
-                                      raw_im.resize(sz, Image.LANCZOS).save(target_ic)
-                          fg_xml = os.path.join(res_dir, d, prefix + "_icon_foreground.xml")
-                          if os.path.exists(fg_xml):
-                              with open(fg_xml, "w", encoding="utf-8") as f:
-                                  f.write('<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
           from fontTools.ttLib import TTFont
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
-
+          
           def patch_file(path, fn):
               if os.path.exists(path):
                   with open(path, 'r', encoding='utf-8') as f:
