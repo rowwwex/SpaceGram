@@ -431,6 +431,8 @@ jobs:
           import org.telegram.messenger.R;
           import org.telegram.ui.ActionBar.Theme;
           import org.telegram.ui.Components.LayoutHelper;
+          import org.telegram.ui.Components.RecyclerListView;
+          import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
           import java.io.File;
           import java.io.FileOutputStream;
           import java.io.InputStream;
@@ -461,7 +463,7 @@ jobs:
                   new ThemeItem("sg_cyan",    "Cyan Orbit",    "Чистый импульс ледяного неона в вакууме",      R.drawable.red_icon_background,        1, "Euclid Circular B"),
                   new ThemeItem("sg_emerald", "Mint Pulse",    "Свежий мятный неон и высокий контраст",        R.drawable.nya_icon_background,        1, "Euclid Circular B"),
                   new ThemeItem("sg_pixel",   "Forest",        "Ламповая классика в духе воксельных миров",    R.drawable.ayu_icon_background,        2, "Minecraft"),
-                  new ThemeItem("sg_p_em",    "Jade",          "Редкая руда и строгая 8-битная геометрия",     R.drawable.quack_icon_background,      2, "Minecraft"),
+                  new ThemeItem("sg_pixem",   "Jade",          "Редкая руда и строгая 8-битная геометрия",     R.drawable.quack_icon_background,      2, "Minecraft"),
                   new ThemeItem("sg_sunset",  "Sunset",        "Тёплый горизонт заката и вечерний градиент",   R.drawable.go_icon_background,         1, "Euclid Circular B"),
                   new ThemeItem("sg_bsod",    "BSOD",          "Критическая эстетика синего экрана 0x0000007B",R.drawable.hand_icon_background,       4, "JetBrains Mono"),
                   new ThemeItem("sg_cyber",   "Cyber",         "Ночной мегаполис и электрический разряд",      R.drawable.mono_icon_background,       4, "JetBrains Mono"),
@@ -523,15 +525,15 @@ jobs:
                               Theme.saveCurrentTheme(defInfo, false, false, false);
                           }
                       } else {
-                          String suffix = isDark ? "_dark.attheme" : "_light.attheme";
-                          String fileName = item.id + suffix;
-                          File outFile = new File(ctx.getFilesDir(), fileName);
-                          try (InputStream is = ctx.getAssets().open("themes/" + fileName);
-                               FileOutputStream fos = new FileOutputStream(outFile)) {
-                              byte[] buf = new byte[4096];
-                              int n;
-                              while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
-                          }
+                              String suffix = isDark ? "_dark.attheme" : "_light.attheme";
+                              String fileName = item.id + suffix;
+                              File outFile = new File(ctx.getFilesDir(), fileName);
+                              try (InputStream is = ctx.getAssets().open("sg_themes/" + fileName);
+                                   FileOutputStream fos = new FileOutputStream(outFile)) {
+                                  byte[] buf = new byte;
+                                  int n;
+                                  while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
+                              }
                           Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
                           if (applied != null) {
                               Theme.saveCurrentTheme(applied, false, false, false);
@@ -657,18 +659,20 @@ jobs:
               }
 
               private class ListAdapter extends BaseListAdapter {
+                  private final Context ctx;
                   ListAdapter(Context context) {
                       super(context);
+                      this.ctx = context;
                   }
 
                   @NonNull
                   @Override
                   public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                       if (viewType == 100) {
-                          FrameLayout wrap = new FrameLayout(mContext);
+                          FrameLayout wrap = new FrameLayout(ctx);
                           wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                           wrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(5), AndroidUtilities.dp(12), AndroidUtilities.dp(5));
-                          ThemeCardView card = new ThemeCardView(mContext);
+                          ThemeCardView card = new ThemeCardView(ctx);
                           wrap.addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                           return new RecyclerListView.Holder(wrap);
                       }
@@ -676,12 +680,12 @@ jobs:
                   }
 
                   @Override
-                  public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                  public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial) {
                       if (holder.getItemViewType() == 100 && position >= 0 && position < items.length) {
                           FrameLayout wrap = (FrameLayout) holder.itemView;
                           ((ThemeCardView) wrap.getChildAt(0)).bind(items[position]);
                       } else {
-                          super.onBindViewHolder(holder, position);
+                          super.onBindViewHolder(holder, position, partial);
                       }
                   }
 
