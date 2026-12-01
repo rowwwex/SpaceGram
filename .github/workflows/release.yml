@@ -880,9 +880,7 @@ jobs:
                       with open(p, "r", encoding="utf-8", errors="ignore") as f:
                           content = f.read()
                       if "ExteraSettings" in content or "OpenExtera" in content:
-                          patch_file(p, lambda s: s.replace("getString(R.string.OpenExtera)", "\"Настройки ZetraGram\"")
-                                                   .replace("LocaleController.getString(R.string.OpenExtera)", "\"Настройки ZetraGram\"")
-                                                   .replace("LocaleController.getString(R.string.ExteraSettings)", "\"Настройки ZetraGram\""))
+                          patch_file(p, lambda s: re.sub(r'(?:LocaleController\.|ApplicationLoader\.applicationContext\.)?getString\(R\.string\.(?:OpenExtera|ExteraSettings)\)', '"Настройки ZetraGram"', s))
                       if "OpenExteraSettingsActivity" in fn:
                           def patch_open_extera(s):
                               s = s.replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
