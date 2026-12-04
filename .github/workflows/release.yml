@@ -82,44 +82,45 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-          # 0.1 Генерация всех 11 иконок ZetraGram через adaptive-icon XML (100% замена без старого <)
+          # 0.1 Генерация всех 11 иконок ZetraGram (контрастные цвета, без <, с картинками для карточек тем)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
               base_im = Image.open(base_icon_path).convert("RGB")
               gray_im = ImageOps.grayscale(base_im)
               icon_palettes = [
-                  ("ic_launcher",    None),
-                  ("blueprint_icon", ("#18060A", "#E11D48")),
-                  ("red_icon",       ("#06181E", "#22D3EE")),
-                  ("nya_icon",       ("#071C14", "#34D399")),
-                  ("ayu_icon",       ("#0D1A0B", "#4ADE80")),
-                  ("quack_icon",     ("#061C17", "#10B981")),
-                  ("go_icon",        ("#1E1005", "#FB923C")),
-                  ("hand_icon",      ("#081226", "#3B82F6")),
-                  ("mono_icon",      ("#130824", "#A855F7")),
-                  ("nothing_icon",   ("#0A0A0A", "#F4F4F5")),
-                  ("plus_icon",      ("#F5F0E6", "#DC2626")),
+                  ("ic_launcher",    "exteraless", None),
+                  ("blueprint_icon", "blueprint",  ("#1F050E", "#FF2A6D")),
+                  ("red_icon",       "red",        ("#031926", "#38BDF8")),
+                  ("nya_icon",       "nya",        ("#042F2E", "#5EEAD4")),
+                  ("ayu_icon",       "ayu",        ("#16290A", "#A3E635")),
+                  ("quack_icon",     "quack",      ("#052E16", "#34D399")),
+                  ("go_icon",        "go",         ("#291204", "#FB923C")),
+                  ("hand_icon",      "hand",       ("#071736", "#60A5FA")),
+                  ("mono_icon",      "mono",       ("#1A0933", "#C084FC")),
+                  ("nothing_icon",   "nothing",    ("#09090B", "#FAFAFA")),
+                  ("plus_icon",      "plus",       ("#F4F4F5", "#EF4444")),
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
-              anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
               os.makedirs(nodpi_dir, exist_ok=True)
-              os.makedirs(anydpi_dir, exist_ok=True)
 
-              for alias_name, pal in icon_palettes:
+              for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
                   else:
                       c_dark, c_light = pal
                       raw_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
 
+                  # Сохраняем отдельную картинку для карточки в экране "Темы"
+                  raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
+
                   bg_rgb = raw_im.getpixel((4, 4))
                   bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
                   padded_im = Image.new("RGB", (512, 512), bg_rgb)
                   padded_im.paste(raw_im.resize((376, 376), Image.LANCZOS), (68, 68))
 
-                  fg_name = f"zg_fg_{alias_name}"
-                  bg_name = f"zg_bg_{alias_name}"
+                  fg_name = f"zg_fg_{key_tag}"
+                  bg_name = f"zg_bg_{key_tag}"
                   padded_im.save(os.path.join(nodpi_dir, fg_name + ".png"))
                   with open(os.path.join(nodpi_dir, bg_name + ".xml"), "w", encoding="utf-8") as f:
                       f.write(f'<shape xmlns:android="http://android.com"><solid android:color="{bg_hex}"/></shape>\n')
@@ -131,32 +132,36 @@ jobs:
                       f'    <foreground android:drawable="@drawable/{fg_name}"/>\n'
                       '</adaptive-icon>\n'
                   )
-                  targets = [alias_name, alias_name + "_round"]
-                  if alias_name == "ic_launcher":
-                      targets += ["exteraless_icon", "exteraless_icon_round"]
-                  for t_name in targets:
-                      with open(os.path.join(anydpi_dir, t_name + ".xml"), "w", encoding="utf-8") as f:
-                          f.write(adaptive_xml)
-                      for d in os.listdir(res_dir):
-                          if d.startswith(("drawable", "mipmap")) and d != "mipmap-anydpi-v26":
-                              p_png = os.path.join(res_dir, d, t_name + ".png")
-                              if os.path.exists(p_png):
-                                  sz = Image.open(p_png).size
-                                  raw_im.resize(sz, Image.LANCZOS).save(p_png)
-                              p_fg = os.path.join(res_dir, d, t_name.replace("_round", "") + "_foreground.png")
-                              if os.path.exists(p_fg):
-                                  sz = Image.open(p_fg).size
-                                  padded_im.resize(sz, Image.LANCZOS).save(p_fg)
-                              for fg_cand in (t_name.replace("_round", "") + "_foreground.xml", alias_name.replace("_icon", "") + "_foreground.xml"):
-                                  fg_xml = os.path.join(res_dir, d, fg_cand)
-                                  if os.path.exists(fg_xml):
-                                      with open(fg_xml, "w", encoding="utf-8") as f:
+                  for d in os.listdir(res_dir):
+                      d_path = os.path.join(res_dir, d)
+                      if not os.path.isdir(d_path):
+                          continue
+                      if d in ("mipmap-anydpi-v26", "drawable-anydpi-v26"):
+                          for fn in os.listdir(d_path):
+                              fl = fn.lower()
+                              if any(s in fl for s in ("telegram", "classic", "ocean", "premium", "turbo", "night")):
+                                  continue
+                              if key_tag in fl or (key_tag == "exteraless" and "ic_launcher" in fl):
+                                  with open(os.path.join(d_path, fn), "w", encoding="utf-8") as f:
+                                      f.write(adaptive_xml)
+                      elif d.startswith(("drawable", "mipmap")):
+                          for fn in os.listdir(d_path):
+                              fl = fn.lower()
+                              if any(s in fl for s in ("telegram", "classic", "ocean", "premium", "turbo", "night")):
+                                  continue
+                              if key_tag in fl or (key_tag == "exteraless" and "ic_launcher" in fl):
+                                  fp = os.path.join(d_path, fn)
+                                  if fl.endswith(".png"):
+                                      sz = Image.open(fp).size
+                                      (padded_im if "foreground" in fl else raw_im).resize(sz, Image.LANCZOS).save(fp)
+                                  elif fl.endswith(".xml") and "foreground" in fl:
+                                      with open(fp, "w", encoding="utf-8") as f:
                                           f.write('<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
           from fontTools.ttLib import TTFont
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
-          
+
           def patch_file(path, fn):
               if os.path.exists(path):
                   with open(path, 'r', encoding='utf-8') as f:
@@ -192,13 +197,15 @@ jobs:
               except Exception as e:
                   print("Scale skip:", path, e)
 
-          # 0. Скачиваем статичные TTF-шрифты с кириллицей и выравниваем масштаб
+          # 0. Скачиваем все 4 статичных TTF-шрифта с кириллицей (имена 1-в-1 с Java)
           fonts_dir = "TMessagesProj/src/main/assets/fonts"
           os.makedirs(fonts_dir, exist_ok=True)
           gfonts_base = "https://" + ".".join(["fonts", "googleapis", "com"]) + "/css2?family="
           font_targets = [
-              ("sg_mono.ttf",  "JetBrains+Mono:wght@500&subset=cyrillic"),
-              ("sg_dot.ttf",   "Handjet:wght@500&subset=cyrillic"),
+              ("sg_euclid.ttf",    "Montserrat:wght@500&subset=cyrillic"),
+              ("sg_pixel.ttf",     "Pixelify+Sans:wght@500&subset=cyrillic"),
+              ("sg_dot.ttf",       "Handjet:wght@500&subset=cyrillic"),
+              ("sg_jetbrains.ttf", "JetBrains+Mono:wght@500&subset=cyrillic"),
           ]
           for fname, query in font_targets:
               try:
@@ -211,9 +218,9 @@ jobs:
               except Exception as e:
                   print("Font skip:", fname, e)
 
-          scale_ttf(os.path.join(fonts_dir, "sg_pixel.ttf"), 0.85, 0.85)
-          scale_ttf(os.path.join(fonts_dir, "sg_dot.ttf"), 1.30, 1.22)
-         
+          scale_ttf(os.path.join(fonts_dir, "sg_pixel.ttf"), 0.90, 0.90)
+          scale_ttf(os.path.join(fonts_dir, "sg_dot.ttf"), 1.28, 1.20)                   
+          
           # 1. Бренд, ссылки и канал
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
