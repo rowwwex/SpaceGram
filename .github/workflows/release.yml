@@ -82,43 +82,46 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-          # 0.1 Генерация всех 11 иконок ZetraGram (контрастные цвета, без <, с картинками для карточек тем)
+          # 0.1 Генерация всех 11 иконок ZetraGram (нормальный масштаб 60% под маску, Mint Pulse тиффани+чёрный, Light белый+красный)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
               base_im = Image.open(base_icon_path).convert("RGB")
               gray_im = ImageOps.grayscale(base_im)
+              norm_gray = ImageOps.autocontrast(gray_im, cutoff=0)
+
               icon_palettes = [
                   ("ic_launcher",    "exteraless", None),
-                  ("blueprint_icon", "blueprint",  ("#18040C", "#FF4D8D")),
-                  ("red_icon",       "red",        ("#041E2E", "#38BDF8")),
-                  ("nya_icon",       "nya",        ("#042622", "#2DD4BF")),
-                  ("ayu_icon",       "ayu",        ("#122408", "#A3E635")),
-                  ("quack_icon",     "quack",      ("#042416", "#34D399")),
+                  ("blueprint_icon", "blueprint",  ("#18040C", "#FF2A6D")),
+                  ("red_icon",       "red",        ("#031926", "#38BDF8")),
+                  ("nya_icon",       "nya",        ("#38E5D4", "#080C0B")),
+                  ("ayu_icon",       "ayu",        ("#142608", "#A3E635")),
+                  ("quack_icon",     "quack",      ("#042618", "#34D399")),
                   ("go_icon",        "go",         ("#261004", "#FB923C")),
                   ("hand_icon",      "hand",       ("#061638", "#60A5FA")),
                   ("mono_icon",      "mono",       ("#180833", "#C084FC")),
                   ("nothing_icon",   "nothing",    ("#09090B", "#FFFFFF")),
-                  ("plus_icon",      "plus",       ("#F4F4F5", "#EF4444")),
+                  ("plus_icon",      "plus",       ("#FFFFFF", "#EF4444")),
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
               ns_android = "http://schemas." + "https://android.com"
-              bright_gray = ImageOps.autocontrast(gray_im, cutoff=1).point(lambda p: min(255, int((p / 255.0) ** 0.68 * 255)))
 
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
                   else:
-                      c_dark, c_light = pal
-                      raw_im = ImageOps.colorize(bright_gray, black=c_dark, white=c_light).convert("RGB")
+                      c_bg, c_fg = pal
+                      raw_im = ImageOps.colorize(norm_gray, black=c_bg, white=c_fg).convert("RGB")
 
+                  # Миниатюра для карточек в экране "Темы"
                   raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
 
+                  # Адаптивный слой 60% (310x310 в центре 512x512), чтобы лаунчер не приближал и не резал края
                   bg_rgb = raw_im.getpixel((4, 4))
                   bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
                   padded_im = Image.new("RGB", (512, 512), bg_rgb)
-                  padded_im.paste(raw_im.resize((376, 376), Image.LANCZOS), (68, 68))
+                  padded_im.paste(raw_im.resize((310, 310), Image.LANCZOS), (101, 101))
 
                   fg_name = f"zg_fg_{key_tag}"
                   bg_name = f"zg_bg_{key_tag}"
@@ -154,50 +157,14 @@ jobs:
                                   fp = os.path.join(d_path, fn)
                                   if fl.endswith(".png"):
                                       sz = Image.open(fp).size
-                                      (padded_im if "foreground" in fl else raw_im).resize(sz, Image.LANCZOS).save(fp)
+                                      use_im = padded_im if ("foreground" in fl or "background" in fl) else raw_im
+                                      use_im.resize(sz, Image.LANCZOS).save(fp)
                                   elif fl.endswith(".xml") and "foreground" in fl:
                                       with open(fp, "w", encoding="utf-8") as f:
                                           f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
           from fontTools.ttLib import TTFont
-          from fontTools.pens.transformPen import TransformPen
-          from fontTools.pens.ttGlyphPen import TTGlyphPen
-
-          def patch_file(path, fn):
-              if os.path.exists(path):
-                  with open(path, 'r', encoding='utf-8') as f:
-                      txt = f.read()
-                  new_txt = fn(txt)
-                  if new_txt != txt:
-                      with open(path, 'w', encoding='utf-8') as f:
-                          f.write(new_txt)
-                      print("Patched:", path)
-
-          def scale_ttf(path, sx, sy):
-              if not os.path.exists(path):
-                  return
-              try:
-                  font = TTFont(path)
-                  glyf = font['glyf']
-                  hmtx = font['hmtx']
-                  for name in font.getGlyphOrder():
-                      g = glyf[name]
-                      if g.numberOfContours > 0:
-                          pen = TTGlyphPen(glyf)
-                          tpen = TransformPen(pen, (sx, 0, 0, sy, 0, 0))
-                          g.draw(tpen, glyf)
-                          glyf[name] = pen.glyph()
-                      elif g.isComposite():
-                          for comp in g.components:
-                              comp.x = int(round(comp.x * sx))
-                              comp.y = int(round(comp.y * sy))
-                      adv, lsb = hmtx[name]
-                      hmtx[name] = (int(round(adv * sx)), int(round(lsb * sx)))
-                  font.save(path)
-                  print(f"Scaled {path}: {sx}x{sy}")
-              except Exception as e:
-                  print("Scale skip:", path, e)
-
+          
           # 0. Скачиваем статичные TTF-шрифты с кириллицей (имена 1-в-1 с Java)
           fonts_dir = "TMessagesProj/src/main/assets/fonts"
           os.makedirs(fonts_dir, exist_ok=True)
@@ -446,15 +413,31 @@ jobs:
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java",
                      lambda s: s.replace("textPaint.setTypeface(typeface);",
                                          "Typeface sgTf = AndroidUtilities.getTypeface(typeface != null && typeface.isBold() ? \"fonts/rmedium.ttf\" : \"\"); textPaint.setTypeface(sgTf != null ? sgTf : typeface);"))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedTextView.java",
+                     lambda s: s.replace("textPaint.setTypeface(typeface);",
+                                         "Typeface sgTf = AndroidUtilities.getTypeface(typeface != null && typeface.isBold() ? \"fonts/rmedium.ttf\" : \"\"); textPaint.setTypeface(sgTf != null ? sgTf : typeface);")
+                                .replace("textPaint.setAntiAlias(true);",
+                                         "textPaint.setAntiAlias(true); Typeface sgInitTf = AndroidUtilities.getTypeface(\"\"); if (sgInitTf != null) textPaint.setTypeface(sgInitTf);"))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/LinkSpanDrawable.java",
+                     lambda s: s.replace("super(context);",
+                                         "super(context); android.graphics.Typeface sgTf = org.telegram.messenger.AndroidUtilities.getTypeface(\"\"); if (sgTf != null) setTypeface(sgTf);"))
+          patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java",
+                     lambda s: s.replace("public void onResume() {",
+                                         "public void onResume() {\n        org.telegram.messenger.AndroidUtilities.applyFontToViewTree(fragmentView);"))
+
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
-                     lambda s: s.replace("actionBar.setTitle(getCurrentTitle());",
-                                         "actionBar.setTitle(\"ZetraGram\");")
-                                .replace("actionBar.setTitle(LocaleController.getString(R.string.AppName));",
-                                         "actionBar.setTitle(\"ZetraGram\");"))
+                     lambda s: re.sub(r'actionBar\.setTitle\([^;]+\);', 'actionBar.setTitle("ZetraGram");', s)
+                                .replace('"exteraless"', '"ZetraGram"')
+                                .replace('"Exteraless"', '"ZetraGram"'))
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
-              if "ExteraConfig.java" in files:
-                  patch_file(os.path.join(root, "ExteraConfig.java"),
-                             lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
+              for fn in files:
+                  if fn in ("ExteraConfig.java", "OpenExteraChatsActivity.java", "OpenExteraAppearanceActivity.java", "ProfileSearchCell.java"):
+                      p = os.path.join(root, fn)
+                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"')
+                                               .replace('"Exteraless"', '"ZetraGram"')
+                                               .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
+                                               .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
+                                               
           # 4. Экран "Темы" (раздельные карточки, миниатюры, окно с 3 галочками, сохранение темы и иконки)
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
