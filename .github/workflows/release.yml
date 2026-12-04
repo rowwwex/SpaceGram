@@ -103,7 +103,7 @@ jobs:
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
-              ns_android = "http://schemas." + "://android.com"
+              ns_android = "http://schemas." + "https://android.com"
               bright_gray = ImageOps.autocontrast(gray_im, cutoff=1).point(lambda p: min(255, int((p / 255.0) ** 0.68 * 255)))
 
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
