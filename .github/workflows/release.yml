@@ -976,7 +976,7 @@ jobs:
                                          r'\1if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Темы", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
                               return s
                           patch_file(p, patch_open_extera)
-                                    patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java",
+                          patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java",
                      lambda s: s.replace("titleTextView[i].setTypeface(AndroidUtilities.bold());",
                                          "titleTextView[i].setTypeface(AndroidUtilities.getTypeface(\"fonts/rmedium.ttf\"));"))
           for root, _, files in os.walk("TMessagesProj/src/main/res"):
