@@ -82,7 +82,8 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-          # 0.1 Генерация всех 11 иконок ZetraGram (нормальный масштаб 60% под маску, Mint Pulse тиффани+чёрный, Light белый+красный)
+
+          # 0.1 Генерация всех 11 иконок ZetraGram (Mint Pulse тиффани+чёрный, Light белый+тёмно-красный, RGB Glitch)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
@@ -92,16 +93,16 @@ jobs:
 
               icon_palettes = [
                   ("ic_launcher",    "exteraless", None),
-                  ("blueprint_icon", "blueprint",  ("#18040C", "#FF2A6D")),
+                  ("blueprint_icon", "blueprint",  ("#090A0F", "#FF0055")),
                   ("red_icon",       "red",        ("#031926", "#38BDF8")),
-                  ("nya_icon",       "nya",        ("#38E5D4", "#080C0B")),
-                  ("ayu_icon",       "ayu",        ("#142608", "#A3E635")),
+                  ("nya_icon",       "nya",        ("#38E5D4", "#050505")),
+                  ("ayu_icon",       "ayu",        ("#1A2408", "#D4F73E")),
                   ("quack_icon",     "quack",      ("#042618", "#34D399")),
                   ("go_icon",        "go",         ("#261004", "#FB923C")),
                   ("hand_icon",      "hand",       ("#061638", "#60A5FA")),
                   ("mono_icon",      "mono",       ("#180833", "#C084FC")),
                   ("nothing_icon",   "nothing",    ("#09090B", "#FFFFFF")),
-                  ("plus_icon",      "plus",       ("#FFFFFF", "#EF4444")),
+                  ("plus_icon",      "plus",       ("#FFFFFF", "#8B0000")),
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
@@ -110,14 +111,28 @@ jobs:
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
+                  elif key_tag == "blueprint":
+                      # Настоящий RGB-глитч: сдвиг красного и голубого каналов + полосы сбоя
+                      mag_im = ImageOps.colorize(norm_gray, black="#090A0F", white="#FF0055").convert("RGB")
+                      cya_im = ImageOps.colorize(norm_gray, black="#090A0F", white="#00F0FF").convert("RGB")
+                      w, h = mag_im.size
+                      r_ch, _, _ = mag_im.split()
+                      _, g_ch, b_ch = cya_im.split()
+                      r_shift = Image.new("L", (w, h), 9)
+                      r_shift.paste(r_ch, (-14, 4))
+                      b_shift = Image.new("L", (w, h), 15)
+                      b_shift.paste(b_ch, (14, -4))
+                      raw_im = Image.merge("RGB", (r_shift, g_ch, b_shift))
+                      for gy in range(80, h - 80, 95):
+                          strip = raw_im.crop((0, gy, w, gy + 14))
+                          raw_im.paste(strip, (18 if (gy // 95) % 2 == 0 else -18, gy))
                   else:
                       c_bg, c_fg = pal
                       raw_im = ImageOps.colorize(norm_gray, black=c_bg, white=c_fg).convert("RGB")
 
-                  # Миниатюра для карточек в экране "Темы"
                   raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
 
-                  # Адаптивный слой 60% (310x310 в центре 512x512), чтобы лаунчер не приближал и не резал края
+                  # Адаптивный слой 60% (310x310 в центре 512x512), чтобы на рабочем столе не приближало
                   bg_rgb = raw_im.getpixel((4, 4))
                   bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
                   padded_im = Image.new("RGB", (512, 512), bg_rgb)
@@ -416,6 +431,42 @@ jobs:
                   } catch (Throwable ignored) {}
               }
 
+          public static void resetCustomFont() {
+                  cachedFontMode = -1;
+                  customReg = null;
+                  customBold = null;
+                  boldTypeface = null;
+                  typefaceCache.clear();
+                  try {
+                      Typeface reg = getCustomFont(false);
+                      Typeface bld = getCustomFont(true);
+                      for (java.lang.reflect.Field f : org.telegram.ui.ActionBar.Theme.class.getDeclaredFields()) {
+                          if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                          if (f.getType() == android.text.TextPaint.class) {
+                              f.setAccessible(true);
+                              android.text.TextPaint tp = (android.text.TextPaint) f.get(null);
+                              if (tp != null) {
+                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold")
+                                             || (tp.getTypeface() != null && tp.getTypeface().isBold());
+                                  tp.setTypeface(isB ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
+                              }
+                          } else if (f.getType() == android.text.TextPaint[].class) {
+                              f.setAccessible(true);
+                              android.text.TextPaint[] arr = (android.text.TextPaint[]) f.get(null);
+                              if (arr != null) {
+                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold");
+                                  for (android.text.TextPaint tp : arr) {
+                                      if (tp != null) {
+                                          boolean bItem = isB || (tp.getTypeface() != null && tp.getTypeface().isBold());
+                                          tp.setTypeface(bItem ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
               private static Typeface getCustomFont(boolean bold) {
                   if (ApplicationLoader.applicationContext == null) return null;
                   int mode = ApplicationLoader.applicationContext.getSharedPreferences("spacegram_prefs", 0).getInt("font_style", 0);
@@ -461,21 +512,17 @@ jobs:
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java",
                      lambda s: s.replace("public void onResume() {",
                                          "public void onResume() {\n        org.telegram.messenger.AndroidUtilities.applyFontToViewTree(fragmentView);"))
-
           patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
                      lambda s: re.sub(r'actionBar\.setTitle\([^;]+\);', 'actionBar.setTitle("ZetraGram");', s)
                                 .replace('"exteraless"', '"ZetraGram"')
                                 .replace('"Exteraless"', '"ZetraGram"'))
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
-                  if fn in ("ExteraConfig.java", "OpenExteraChatsActivity.java", "OpenExteraAppearanceActivity.java", "ProfileSearchCell.java"):
+                  if fn.endswith((".java", ".kt")) and fn not in ("OpenExteraSettingsActivity.java", "ForkInfoActivity.java"):
                       p = os.path.join(root, fn)
-                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"')
-                                               .replace('"Exteraless"', '"ZetraGram"')
-                                               .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
-                                               .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
-                                               
-          # 4. Экран "Темы" (раздельные карточки, миниатюры, окно с 3 галочками, сохранение темы и иконки)
+                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
+                      
+          # 4. Экран "Темы" 
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
           import android.content.Context;
@@ -649,12 +696,14 @@ jobs:
                       if (ctx == null) return;
 
                       if (applyTheme) {
+                          Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+                          Theme.saveAutoNightThemeConfig();
                           if ("default".equals(item.id)) {
                               Theme.ThemeInfo defInfo = Theme.getTheme(isDark ? "Dark Blue" : "Default");
                               if (defInfo == null) defInfo = Theme.getTheme(isDark ? "Night" : "Day");
                               if (defInfo != null) {
                                   Theme.applyTheme(defInfo, true);
-                                  Theme.saveCurrentTheme(defInfo, false, true, false);
+                                  Theme.saveCurrentTheme(defInfo, isDark, true, false);
                               }
                           } else {
                               String suffix = isDark ? "_dark.attheme" : "_light.attheme";
@@ -666,10 +715,10 @@ jobs:
                                   int n;
                                   while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
                               }
-                              Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
+                              Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, true);
                               if (applied != null) {
                                   Theme.applyTheme(applied, true);
-                                  Theme.saveCurrentTheme(applied, false, true, false);
+                                  Theme.saveCurrentTheme(applied, isDark, true, false);
                               }
                           }
                       }
@@ -678,7 +727,7 @@ jobs:
                           ctx.getSharedPreferences("spacegram_prefs", 0).edit()
                               .putInt("font_style", item.fontMode)
                               .putString("active_theme_id", item.id)
-                              .apply();
+                              .commit();
                           AndroidUtilities.resetCustomFont();
                       }
 
@@ -985,11 +1034,10 @@ jobs:
                               s = s.replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
                               s = s.replace('"@exteraless"', '"@ZetraGram"')
                               s = s.replace('exteraless/exteraless', 'rowwwex/ZetraGram')
-                              s = s.replace('private int generalRow;', 'private int sgThemesRow;\n    private int generalRow;')
+                              s = s.replace('private int appearanceRow;', 'private int appearanceRow;\n    private int sgThemesRow;')
                               s = s.replace('private int sourceRow;', 'private int sourceRow;\n    private int forkInfoRow;')
-                              s = s.replace('generalRow = addRow("general");', 'sgThemesRow = addRow("sg_themes");\n        generalRow = addRow("general");')
-                              s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        forkInfoRow = addRow("forkInfo");')
-                              s = re.sub(r'\b(designHeaderRow|designerRow|designersRow|designStudioRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
+                              s = s.replace('appearanceRow = addRow("appearance");', 'appearanceRow = addRow("appearance");\n        sgThemesRow = addRow("sg_themes");')
+                              s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        forkInfoRow = addRow("forkInfo");')                              s = re.sub(r'\b(designHeaderRow|designerRow|designersRow|designStudioRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
                               s = s.replace('if (position == generalRow) {',
                                             'if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {', 1)
                               s = re.sub(r'(TextCell\s+cell\s*=\s*\(TextCell\)\s*holder\.itemView;\s*)if\s*\(\s*position\s*==\s*generalRow\s*\)\s*\{',
