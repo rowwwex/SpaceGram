@@ -454,16 +454,12 @@ jobs:
               if "ExteraConfig.java" in files:
                   patch_file(os.path.join(root, "ExteraConfig.java"),
                              lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
-
-          # 4. Экран "Темы" (раздельные карточки, сохранение темы, сброс без иконки)
+          # 4. Экран "Темы" (раздельные карточки, миниатюры, окно с 3 галочками, сохранение темы и иконки)
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
           import android.content.Context;
           import android.graphics.Bitmap;
           import android.graphics.BitmapFactory;
-          import android.graphics.Color;
-          import android.graphics.PorterDuff;
-          import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.graphics.drawable.StateListDrawable;
           import android.text.TextUtils;
@@ -480,7 +476,9 @@ jobs:
           import org.telegram.messenger.AndroidUtilities;
           import org.telegram.messenger.ApplicationLoader;
           import org.telegram.messenger.R;
+          import org.telegram.ui.ActionBar.AlertDialog;
           import org.telegram.ui.ActionBar.Theme;
+          import org.telegram.ui.Cells.CheckBoxCell;
           import org.telegram.ui.Components.LayoutHelper;
           import org.telegram.ui.Components.RecyclerListView;
           import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
@@ -494,32 +492,34 @@ jobs:
                   final String id;
                   final String title;
                   final String desc;
-                  final int iconRes;
+                  final int cardIconRes;
+                  final String iconTag;
                   final int fontMode;
                   final String fontLabel;
-                  ThemeItem(String id, String title, String desc, int iconRes, int fontMode, String fontLabel) {
+                  ThemeItem(String id, String title, String desc, int cardIconRes, String iconTag, int fontMode, String fontLabel) {
                       this.id = id;
                       this.title = title;
                       this.desc = desc;
-                      this.iconRes = iconRes;
+                      this.cardIconRes = cardIconRes;
+                      this.iconTag = iconTag;
                       this.fontMode = fontMode;
                       this.fontLabel = fontLabel;
                   }
               }
 
               private final ThemeItem[] items = new ThemeItem[] {
-                  new ThemeItem("default",    "По умолчанию",  "Стандартная тема и шрифт Telegram",            0,                                  0, "Стандарт"),
-                  new ThemeItem("sg_cosmic",  "ZetraGram",     "Глубокий хвойный изумруд и геометрия MD3",     R.drawable.exteraless_icon_background, 1, "Euclid Circular B"),
-                  new ThemeItem("sg_glitch",  "Glitch",        "Цифровой сбой на грани темноты и хроматики",   R.drawable.blueprint_icon_background,  3, "Handjet"),
-                  new ThemeItem("sg_cyan",    "Cyan Orbit",    "Чистый импульс ледяного неона в вакууме",      R.drawable.red_icon_background,        1, "Euclid Circular B"),
-                  new ThemeItem("sg_emerald", "Mint Pulse",    "Свежий мятный неон и высокий контраст",        R.drawable.nya_icon_background,        1, "Euclid Circular B"),
-                  new ThemeItem("sg_pixel",   "Forest",        "Ламповая классика в духе воксельных миров",    R.drawable.ayu_icon_background,        2, "Minecraft"),
-                  new ThemeItem("sg_pixem",   "Jade",          "Редкая руда и строгая 8-битная геометрия",     R.drawable.quack_icon_background,      2, "Minecraft"),
-                  new ThemeItem("sg_sunset",  "Sunset",        "Тёплый горизонт заката и вечерний градиент",   R.drawable.go_icon_background,         1, "Euclid Circular B"),
-                  new ThemeItem("sg_bsod",    "BSOD",          "Критическая эстетика синего экрана 0x0000007B",R.drawable.hand_icon_background,       4, "JetBrains Mono"),
-                  new ThemeItem("sg_cyber",   "Cyber",         "Ночной мегаполис и электрический разряд",      R.drawable.mono_icon_background,       4, "JetBrains Mono"),
-                  new ThemeItem("sg_nothing", "Nothing",       "Чистый монохром, матрица и ничего лишнего",    R.drawable.nothing_icon_background,    3, "Handjet"),
-                  new ThemeItem("sg_light",   "Light",         "Минимализм с острым алым акцентом",            R.drawable.plus_icon_background,       1, "Euclid Circular B"),
+                  new ThemeItem("default",    "По умолчанию",  "Стандартная тема и шрифт Telegram",            0,                    "exteraless", 0, "Стандарт"),
+                  new ThemeItem("sg_cosmic",  "ZetraGram",     "Глубокий хвойный изумруд и геометрия MD3",     R.drawable.zg_card_0, "exteraless", 1, "Euclid Circular B"),
+                  new ThemeItem("sg_glitch",  "Glitch",        "Цифровой сбой на грани темноты и хроматики",   R.drawable.zg_card_1, "blueprint",  3, "Handjet"),
+                  new ThemeItem("sg_cyan",    "Cyan Orbit",    "Чистый импульс ледяного неона в вакууме",      R.drawable.zg_card_2, "red",        1, "Euclid Circular B"),
+                  new ThemeItem("sg_emerald", "Mint Pulse",    "Свежий мятный неон и высокий контраст",        R.drawable.zg_card_3, "nya",        1, "Euclid Circular B"),
+                  new ThemeItem("sg_pixel",   "Forest",        "Ламповая классика в духе воксельных миров",    R.drawable.zg_card_4, "ayu",        2, "Minecraft"),
+                  new ThemeItem("sg_pixem",   "Jade",          "Редкая руда и строгая 8-битная геометрия",     R.drawable.zg_card_5, "quack",      2, "Minecraft"),
+                  new ThemeItem("sg_sunset",  "Sunset",        "Тёплый горизонт заката и вечерний градиент",   R.drawable.zg_card_6, "go",         1, "Euclid Circular B"),
+                  new ThemeItem("sg_bsod",    "BSOD",          "Критическая эстетика синего экрана 0x0000007B",R.drawable.zg_card_7, "hand",       4, "JetBrains Mono"),
+                  new ThemeItem("sg_cyber",   "Cyber",         "Ночной мегаполис и электрический разряд",      R.drawable.zg_card_8, "mono",       4, "JetBrains Mono"),
+                  new ThemeItem("sg_nothing", "Nothing",       "Чистый монохром, матрица и ничего лишнего",    R.drawable.zg_card_9, "nothing",    3, "Handjet"),
+                  new ThemeItem("sg_light",   "Light",         "Минимализм с острым алым акцентом",            R.drawable.zg_card_10,"plus",       1, "Euclid Circular B"),
               };
 
               private int bottomSpaceRow;
@@ -563,19 +563,77 @@ jobs:
                   return sld;
               }
 
-              private void applyThemeSelection(ThemeItem item, boolean isDark) {
+              private void showApplyDialog(ThemeItem item, boolean isDark) {
+                  Context act = getParentActivity();
+                  if (act == null) return;
+
+                  final boolean[] opts = new boolean[]{true, true, true};
+                  String[] labels = new String[]{
+                      isDark ? "Тёмная тема оформления" : "Светлая тема оформления",
+                      "Иконка приложения",
+                      "Шрифт (" + item.fontLabel + ")"
+                  };
+
+                  LinearLayout box = new LinearLayout(act);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
+
+                  for (int i = 0; i < 3; i++) {
+                      final int idx = i;
+                      CheckBoxCell cell = new CheckBoxCell(act, 1);
+                      cell.setText(labels[i], "", true, i < 2);
+                      cell.setOnClickListener(v -> {
+                          opts[idx] = !opts[idx];
+                          cell.setChecked(opts[idx], true);
+                      });
+                      box.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                  }
+
+                  AlertDialog.Builder builder = new AlertDialog.Builder(act);
+                  builder.setTitle(item.title);
+                  builder.setView(box);
+                  builder.setPositiveButton("Применить", (d, w) -> applyThemeSelection(item, isDark, opts[0], opts[1], opts[2]));
+                  builder.setNegativeButton("Отмена", null);
+                  showDialog(builder.create());
+              }
+
+              private static void switchLauncherIconByTag(String tag) {
+                  try {
+                      Class<?> cls = Class.forName("org.telegram.ui.LauncherIconController");
+                      Class<?> enumCls = Class.forName("org.telegram.ui.LauncherIconController$LauncherIcon");
+                      Object[] vals = enumCls.getEnumConstants();
+                      if (vals == null) return;
+                      Object chosen = null;
+                      for (Object v : vals) {
+                          String n = v.toString().toLowerCase();
+                          if (n.contains(tag)) {
+                              chosen = v;
+                              break;
+                          }
+                      }
+                      if (chosen == null && "exteraless".equals(tag) && vals.length > 0) {
+                          chosen = vals[0];
+                      }
+                      if (chosen != null) {
+                          cls.getMethod("setIcon", enumCls).invoke(null, chosen);
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              private void applyThemeSelection(ThemeItem item, boolean isDark, boolean applyTheme, boolean applyIcon, boolean applyFont) {
                   try {
                       Context ctx = ApplicationLoader.applicationContext != null ? ApplicationLoader.applicationContext : getParentActivity();
                       if (ctx == null) return;
 
-                      if ("default".equals(item.id)) {
-                          Theme.ThemeInfo defInfo = Theme.getTheme(isDark ? "Dark Blue" : "Default");
-                          if (defInfo == null) defInfo = Theme.getTheme(isDark ? "Night" : "Day");
-                          if (defInfo != null) {
-                              Theme.applyTheme(defInfo, false);
-                              Theme.saveCurrentTheme(defInfo, false, false, false);
-                          }
-                      } else {
+                      if (applyTheme) {
+                          if ("default".equals(item.id)) {
+                              Theme.ThemeInfo defInfo = Theme.getTheme(isDark ? "Dark Blue" : "Default");
+                              if (defInfo == null) defInfo = Theme.getTheme(isDark ? "Night" : "Day");
+                              if (defInfo != null) {
+                                  Theme.applyTheme(defInfo, true);
+                                  Theme.saveCurrentTheme(defInfo, false, true, false);
+                              }
+                          } else {
                               String suffix = isDark ? "_dark.attheme" : "_light.attheme";
                               String fileName = item.id + suffix;
                               File outFile = new File(ctx.getFilesDir(), fileName);
@@ -585,18 +643,26 @@ jobs:
                                   int n;
                                   while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
                               }
-                          Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
-                          if (applied != null) {
-                              Theme.saveCurrentTheme(applied, false, false, false);
+                              Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
+                              if (applied != null) {
+                                  Theme.applyTheme(applied, true);
+                                  Theme.saveCurrentTheme(applied, false, true, false);
+                              }
                           }
                       }
 
-                      ctx.getSharedPreferences("spacegram_prefs", 0).edit()
-                          .putInt("font_style", item.fontMode)
-                          .putString("active_theme_id", item.id)
-                          .apply();
+                      if (applyFont) {
+                          ctx.getSharedPreferences("spacegram_prefs", 0).edit()
+                              .putInt("font_style", item.fontMode)
+                              .putString("active_theme_id", item.id)
+                              .apply();
+                          AndroidUtilities.resetCustomFont();
+                      }
 
-                      AndroidUtilities.resetCustomFont();
+                      if (applyIcon) {
+                          switchLauncherIconByTag(item.iconTag);
+                      }
+
                       if (parentLayout != null) {
                           parentLayout.rebuildAllFragmentViews(true, true);
                           AndroidUtilities.applyFontToViewTree(parentLayout.getView());
@@ -627,12 +693,12 @@ jobs:
 
                       iconView = new ImageView(context);
                       iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                      topRow.addView(iconView, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
+                      topRow.addView(iconView, LayoutHelper.createLinear(46, 46, 0, 0, 12, 0));
 
                       LinearLayout textCol = new LinearLayout(context);
                       textCol.setOrientation(VERTICAL);
 
-                                            titleView = new TextView(context);
+                      titleView = new TextView(context);
                       titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                       titleView.setTypeface(AndroidUtilities.bold());
                       titleView.setSingleLine(true);
@@ -659,14 +725,14 @@ jobs:
                       darkBtn.setGravity(Gravity.CENTER);
                       darkBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                       darkBtn.setTypeface(AndroidUtilities.bold());
-                      darkBtn.setOnClickListener(v -> { if (currentItem != null) applyThemeSelection(currentItem, true); });
+                      darkBtn.setOnClickListener(v -> { if (currentItem != null) showApplyDialog(currentItem, true); });
                       btnRow.addView(darkBtn, LayoutHelper.createLinear(0, 34, 1.0f, 0, 0, 5, 0));
 
                       lightBtn = new TextView(context);
                       lightBtn.setGravity(Gravity.CENTER);
                       lightBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                       lightBtn.setTypeface(AndroidUtilities.bold());
-                      lightBtn.setOnClickListener(v -> { if (currentItem != null) applyThemeSelection(currentItem, false); });
+                      lightBtn.setOnClickListener(v -> { if (currentItem != null) showApplyDialog(currentItem, false); });
                       btnRow.addView(lightBtn, LayoutHelper.createLinear(0, 34, 1.0f, 5, 0, 0, 0));
 
                       addView(btnRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
@@ -675,11 +741,11 @@ jobs:
                   void bind(ThemeItem item) {
                       this.currentItem = item;
                       boolean isDefault = "default".equals(item.id);
-                      if (isDefault || item.iconRes == 0) {
+                      if (isDefault || item.cardIconRes == 0) {
                           iconView.setVisibility(GONE);
                       } else {
                           iconView.setVisibility(VISIBLE);
-                          Bitmap bmp = BitmapFactory.decodeResource(getResources(), item.iconRes);
+                          Bitmap bmp = BitmapFactory.decodeResource(getResources(), item.cardIconRes);
                           if (bmp != null) iconView.setImageBitmap(bmp);
                       }
 
@@ -721,6 +787,7 @@ jobs:
                   public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                       if (viewType == 100) {
                           FrameLayout wrap = new FrameLayout(ctx);
+                          wrap.setTag(RecyclerListView.TAG_NOT_SECTION);
                           wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                           wrap.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(5), AndroidUtilities.dp(12), AndroidUtilities.dp(5));
                           ThemeCardView card = new ThemeCardView(ctx);
@@ -752,8 +819,7 @@ jobs:
           with open("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless/SpaceGramThemesActivity.java", "w", encoding="utf-8") as f:
               f.write(themes_java)
 
-                                            
-          # 5. Экран "О форке" (сборка адресов через Uri.Builder + Browser.openUrl)
+          # 5. Экран "О форке"
           fork_activity_path = "TMessagesProj/src/main/java/app/exteraless/settings/ForkInfoActivity.java"
           with open(fork_activity_path, "w", encoding="utf-8") as f:
               f.write('''package app.exteraless.settings;
@@ -807,7 +873,7 @@ jobs:
               protected BaseListAdapter createAdapter(Context context) {
                   return new ListAdapter(context);
               }
-              
+
               @Override
               protected void onItemClick(View view, int position, float x, float y) {
                   Uri.Builder ub = new Uri.Builder().scheme("https");
@@ -824,7 +890,6 @@ jobs:
                   }
                   Browser.openUrl(getParentActivity(), ub.build().toString());
               }
-
 
               private class ListAdapter extends BaseListAdapter {
                   public ListAdapter(Context context) {
@@ -879,15 +944,19 @@ jobs:
           }
           ''')
 
-          # 6. Кнопки "Темы", "О форке", @ZetraGram, rowwwex/ZetraGram и скрытие блока "Дизайн"
+          # 6. Кнопки "Темы", "О форке", чистый заголовок ZetraGram и уборка остатков exteraless в превью
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
                   if fn.endswith((".java", ".kt")):
                       p = os.path.join(root, fn)
                       with open(p, "r", encoding="utf-8", errors="ignore") as f:
                           content = f.read()
-                      if "ExteraSettings" in content or "OpenExtera" in content:
+                      if "SettingsActivity" in fn and ("OpenExtera" in content or "ExteraSettings" in content):
                           patch_file(p, lambda s: re.sub(r'(?:LocaleController\.|ApplicationLoader\.applicationContext\.)?getString\(R\.string\.(?:OpenExtera|ExteraSettings)\)', '"Настройки ZetraGram"', s))
+                      elif "OpenExtera" in content or "ExteraSettings" in content:
+                          patch_file(p, lambda s: re.sub(r'(?:LocaleController\.|ApplicationLoader\.applicationContext\.)?getString\(R\.string\.(?:OpenExtera|ExteraSettings)\)', '"ZetraGram"', s))
+                      if "OpenExtera" in fn and "Appearance" in fn:
+                          patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
                       if "OpenExteraSettingsActivity" in fn:
                           def patch_open_extera(s):
                               s = s.replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
@@ -904,7 +973,7 @@ jobs:
                                          r'\1if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Темы", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
                               return s
                           patch_file(p, patch_open_extera)
-                          
+                                                
           # 7. Названия иконок
           icon_names = {
               "Exteraless": "ZetraGram",
