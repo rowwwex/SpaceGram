@@ -90,27 +90,28 @@ jobs:
               gray_im = ImageOps.grayscale(base_im)
               icon_palettes = [
                   ("ic_launcher",    "exteraless", None),
-                  ("blueprint_icon", "blueprint",  ("#1F050E", "#FF2A6D")),
-                  ("red_icon",       "red",        ("#031926", "#38BDF8")),
-                  ("nya_icon",       "nya",        ("#042F2E", "#5EEAD4")),
-                  ("ayu_icon",       "ayu",        ("#16290A", "#A3E635")),
-                  ("quack_icon",     "quack",      ("#052E16", "#34D399")),
-                  ("go_icon",        "go",         ("#291204", "#FB923C")),
-                  ("hand_icon",      "hand",       ("#071736", "#60A5FA")),
-                  ("mono_icon",      "mono",       ("#1A0933", "#C084FC")),
-                  ("nothing_icon",   "nothing",    ("#09090B", "#FAFAFA")),
+                  ("blueprint_icon", "blueprint",  ("#18040C", "#FF4D8D")),
+                  ("red_icon",       "red",        ("#041E2E", "#38BDF8")),
+                  ("nya_icon",       "nya",        ("#042622", "#2DD4BF")),
+                  ("ayu_icon",       "ayu",        ("#122408", "#A3E635")),
+                  ("quack_icon",     "quack",      ("#042416", "#34D399")),
+                  ("go_icon",        "go",         ("#261004", "#FB923C")),
+                  ("hand_icon",      "hand",       ("#061638", "#60A5FA")),
+                  ("mono_icon",      "mono",       ("#180833", "#C084FC")),
+                  ("nothing_icon",   "nothing",    ("#09090B", "#FFFFFF")),
                   ("plus_icon",      "plus",       ("#F4F4F5", "#EF4444")),
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
               ns_android = "http://schemas." + "://android.com"
+              bright_gray = ImageOps.autocontrast(gray_im, cutoff=1).point(lambda p: min(255, int((p / 255.0) ** 0.68 * 255)))
 
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
                   else:
                       c_dark, c_light = pal
-                      raw_im = ImageOps.colorize(gray_im, black=c_dark, white=c_light).convert("RGB")
+                      raw_im = ImageOps.colorize(bright_gray, black=c_dark, white=c_light).convert("RGB")
 
                   raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
 
@@ -549,12 +550,14 @@ jobs:
 
               private static StateListDrawable makeThemeButtonBg(int radiusDp) {
                   int r = AndroidUtilities.dp(radiusDp);
+                  int accent = Theme.getColor(Theme.key_chats_actionBackground);
+                  if (accent == 0) accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4);
                   GradientDrawable normal = new GradientDrawable();
-                  normal.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                  normal.setColor(accent);
                   normal.setCornerRadius(r);
 
                   GradientDrawable pressed = new GradientDrawable();
-                  pressed.setColor(Theme.getColor(Theme.key_featuredStickers_addButtonPressed));
+                  pressed.setColor(Theme.multAlpha(accent, 0.8f));
                   pressed.setCornerRadius(r);
 
                   StateListDrawable sld = new StateListDrawable();
@@ -973,7 +976,14 @@ jobs:
                                          r'\1if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Темы", R.drawable.msg_theme, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
                               return s
                           patch_file(p, patch_open_extera)
-                                                
+                                    patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java",
+                     lambda s: s.replace("titleTextView[i].setTypeface(AndroidUtilities.bold());",
+                                         "titleTextView[i].setTypeface(AndroidUtilities.getTypeface(\"fonts/rmedium.ttf\"));"))
+          for root, _, files in os.walk("TMessagesProj/src/main/res"):
+              for fn in files:
+                  if fn.startswith("strings") and fn.endswith(".xml"):
+                      patch_file(os.path.join(root, fn), lambda s: s.replace(">exteraless<", ">ZetraGram<").replace(">Exteraless<", ">ZetraGram<"))
+                      
           # 7. Названия иконок
           icon_names = {
               "Exteraless": "ZetraGram",
