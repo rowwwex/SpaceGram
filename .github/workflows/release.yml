@@ -164,6 +164,43 @@ jobs:
                                           f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
           from fontTools.ttLib import TTFont
+          from fontTools.pens.transformPen import TransformPen
+          from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+          def patch_file(path, fn):
+              if os.path.exists(path):
+                  with open(path, 'r', encoding='utf-8') as f:
+                      txt = f.read()
+                  new_txt = fn(txt)
+                  if new_txt != txt:
+                      with open(path, 'w', encoding='utf-8') as f:
+                          f.write(new_txt)
+                      print("Patched:", path)
+
+          def scale_ttf(path, sx, sy):
+              if not os.path.exists(path):
+                  return
+              try:
+                  font = TTFont(path)
+                  glyf = font['glyf']
+                  hmtx = font['hmtx']
+                  for name in font.getGlyphOrder():
+                      g = glyf[name]
+                      if g.numberOfContours > 0:
+                          pen = TTGlyphPen(glyf)
+                          tpen = TransformPen(pen, (sx, 0, 0, sy, 0, 0))
+                          g.draw(tpen, glyf)
+                          glyf[name] = pen.glyph()
+                      elif g.isComposite():
+                          for comp in g.components:
+                              comp.x = int(round(comp.x * sx))
+                              comp.y = int(round(comp.y * sy))
+                      adv, lsb = hmtx[name]
+                      hmtx[name] = (int(round(adv * sx)), int(round(lsb * sx)))
+                  font.save(path)
+                  print(f"Scaled {path}: {sx}x{sy}")
+              except Exception as e:
+                  print("Scale skip:", path, e)
           
           # 0. Скачиваем статичные TTF-шрифты с кириллицей (имена 1-в-1 с Java)
           fonts_dir = "TMessagesProj/src/main/assets/fonts"
