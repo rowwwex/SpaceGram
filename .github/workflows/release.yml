@@ -82,8 +82,7 @@ jobs:
           import os, re, glob, colorsys, urllib.request
           from PIL import Image, ImageOps
 
-
-          # 0.1 Генерация всех 11 иконок ZetraGram (Mint Pulse тиффани+чёрный, Light белый+тёмно-красный, RGB Glitch)
+          # 0.1 Генерация всех 11 иконок ZetraGram (безопасный масштаб 56%, Mint Pulse тиффани+чёрный, Light белый+тёмно-красный)
           base_icon_path = "TMessagesProj/src/main/assets/zg_base.png"
           res_dir = "TMessagesProj/src/main/res"
           if os.path.exists(base_icon_path):
@@ -93,7 +92,7 @@ jobs:
 
               icon_palettes = [
                   ("ic_launcher",    "exteraless", None),
-                  ("blueprint_icon", "blueprint",  ("#090A0F", "#FF0055")),
+                  ("blueprint_icon", "blueprint",  ("#07080C", "#FF0055")),
                   ("red_icon",       "red",        ("#031926", "#38BDF8")),
                   ("nya_icon",       "nya",        ("#38E5D4", "#050505")),
                   ("ayu_icon",       "ayu",        ("#1A2408", "#D4F73E")),
@@ -107,36 +106,47 @@ jobs:
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
               ns_android = "http://schemas." + "android" + ".com/apk/res/android"
-              
+
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
                   elif key_tag == "blueprint":
-                      # Настоящий RGB-глитч: сдвиг красного и голубого каналов + полосы сбоя
-                      mag_im = ImageOps.colorize(norm_gray, black="#090A0F", white="#FF0055").convert("RGB")
-                      cya_im = ImageOps.colorize(norm_gray, black="#090A0F", white="#00F0FF").convert("RGB")
+                      mag_im = ImageOps.colorize(norm_gray, black="#07080C", white="#FF0055").convert("RGB")
+                      cya_im = ImageOps.colorize(norm_gray, black="#07080C", white="#00F0FF").convert("RGB")
                       w, h = mag_im.size
                       r_ch, _, _ = mag_im.split()
                       _, g_ch, b_ch = cya_im.split()
-                      r_shift = Image.new("L", (w, h), 9)
-                      r_shift.paste(r_ch, (-14, 4))
-                      b_shift = Image.new("L", (w, h), 15)
-                      b_shift.paste(b_ch, (14, -4))
+                      r_shift = Image.new("L", (w, h), 7)
+                      r_shift.paste(r_ch, (-12, 3))
+                      b_shift = Image.new("L", (w, h), 12)
+                      b_shift.paste(b_ch, (12, -3))
                       raw_im = Image.merge("RGB", (r_shift, g_ch, b_shift))
                       for gy in range(80, h - 80, 95):
-                          strip = raw_im.crop((0, gy, w, gy + 14))
-                          raw_im.paste(strip, (18 if (gy // 95) % 2 == 0 else -18, gy))
+                          strip = raw_im.crop((0, gy, w, gy + 12))
+                          raw_im.paste(strip, (16 if (gy // 95) % 2 == 0 else -16, gy))
+                  elif key_tag in ("plus", "nya"):
+                      c_bg = tuple(int(pal[0].lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+                      c_fg = tuple(int(pal[1].lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+                      br0, bg0, bb0 = base_im.getpixel((4, 4))
+                      raw_im = Image.new("RGB", base_im.size, c_bg)
+                      src_px = base_im.load()
+                      dst_px = raw_im.load()
+                      for y in range(base_im.height):
+                          for x in range(base_im.width):
+                              r, g, b = src_px[x, y]
+                              if abs(r - br0) + abs(g - bg0) + abs(b - bb0) > 8:
+                                  dst_px[x, y] = c_fg
                   else:
                       c_bg, c_fg = pal
                       raw_im = ImageOps.colorize(norm_gray, black=c_bg, white=c_fg).convert("RGB")
 
                   raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
 
-                  # Адаптивный слой 60% (310x310 в центре 512x512), чтобы на рабочем столе не приближало
+                  # Безопасная зона Android 56% (288x288 в центре 512x512) — на рабочем столе не приближается и не обрезается
                   bg_rgb = raw_im.getpixel((4, 4))
                   bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
                   padded_im = Image.new("RGB", (512, 512), bg_rgb)
-                  padded_im.paste(raw_im.resize((310, 310), Image.LANCZOS), (101, 101))
+                  padded_im.paste(raw_im.resize((288, 288), Image.LANCZOS), (112, 112))
 
                   fg_name = f"zg_fg_{key_tag}"
                   bg_name = f"zg_bg_{key_tag}"
@@ -178,7 +188,7 @@ jobs:
                                       with open(fp, "w", encoding="utf-8") as f:
                                           f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
-          from fontTools.ttLib import TTFont
+          from fontTools.ttLib import TTFont                   
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -353,17 +363,17 @@ jobs:
           theme_specs = [
               ("sg_cosmic",  night_b,  day_b, "#3E8E57", "#050D09", "#0B1912", "#2E7D46", "#EBF3EE", "#D8EDE0"),
               ("sg_glitch",  night_b,  day_b, "#E11D48", "#100B12", "#1B121E", "#BE123C", "#F8F2F5", "#FFE4E6"),
-              ("sg_cyan",    night_b,  day_b, "#0891B2", "#091318", "#102028", "#0E7490", "#EEF6F8", "#CFFAFE"),
-              ("sg_emerald", night_b,  day_b, "#188038", "#091511", "#10221C", "#13652C", "#EFF6F3", "#D1FAE5"),
-              ("sg_pixel",   night_b,  day_b, "#16A34A", "#0E1310", "#161E19", "#15803D", "#F1F6F2", "#DCFCE7"),
-              ("sg_pixem",   night_b,  day_b, "#10B981", "#091512", "#11231E", "#047857", "#EFF6F3", "#D1FAE5"),
+              ("sg_cyan",    night_b,  day_b, "#0284C7", "#06131D", "#0C2130", "#0369A1", "#EEF6F8", "#CFFAFE"),
+              ("sg_emerald", night_b,  day_b, "#14B8A6", "#041C1A", "#092B28", "#0D9488", "#ECFAF8", "#CCFBF1"),
+              ("sg_pixel",   night_b,  day_b, "#84CC16", "#111707", "#1B240C", "#65A30D", "#F4F8EC", "#ECFCCB"),
+              ("sg_pixem",   night_b,  day_b, "#059669", "#041A13", "#09291F", "#047857", "#ECF9F4", "#D1FAE5"),
               ("sg_sunset",  night_b,  day_b, "#EA580C", "#160E12", "#23161D", "#C2410C", "#F9F3F0", "#FFEDD5"),
               ("sg_bsod",    night_b,  day_b, "#3B82F6", "#040A1C", "#091536", "#132D6E", "#EFF4FB", "#DBEAFE"),
               ("sg_cyber",   night_b,  day_b, "#8B5CF6", "#0E091A", "#18102B", "#6D28D9", "#F4F0FA", "#EDE9FE"),
               ("sg_nothing", amoled_b, day_b, "#E4E4E7", "#000000", "#121212", "#27272A", "#F4F4F5", "#E4E4E7"),
-              ("sg_light",   night_b,  day_b, "#DC2626", "#111113", "#1B1B1F", "#991B1B", "#F4F4F5", "#FEE2E2"),       
+              ("sg_light",   night_b,  day_b, "#DC2626", "#111113", "#1B1B1F", "#991B1B", "#F4F4F5", "#FEE2E2"),
           ]
-                                                    
+          
           for spec in theme_specs:
               build_theme_pair(*spec)
 
@@ -482,10 +492,12 @@ jobs:
                                 .replace('"Exteraless"', '"ZetraGram"'))
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
-                  if fn.endswith((".java", ".kt")) and fn not in ("OpenExteraSettingsActivity.java", "ForkInfoActivity.java"):
+                  if fn.endswith((".java", ".kt")) and ("Appearance" in fn or "Navigation" in fn or "ChatMessageCell" in fn):
                       p = os.path.join(root, fn)
-                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
-                      
+                      patch_file(p, lambda s: re.sub(r'"([^"]*)[Ee]xteraless([^"]*)"', r'"\1ZetraGram\2"', s)
+                                               .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
+                                               .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
+          
           # 4. Экран "Темы" 
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
@@ -662,13 +674,10 @@ jobs:
                       if (applyTheme) {
                           Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
                           Theme.saveAutoNightThemeConfig();
+                          Theme.ThemeInfo targetTheme = null;
                           if ("default".equals(item.id)) {
-                              Theme.ThemeInfo defInfo = Theme.getTheme(isDark ? "Dark Blue" : "Default");
-                              if (defInfo == null) defInfo = Theme.getTheme(isDark ? "Night" : "Day");
-                              if (defInfo != null) {
-                                  Theme.applyTheme(defInfo, true);
-                                  Theme.saveCurrentTheme(defInfo, isDark, true, false);
-                              }
+                              targetTheme = Theme.getTheme(isDark ? "Dark Blue" : "Default");
+                              if (targetTheme == null) targetTheme = Theme.getTheme(isDark ? "Night" : "Day");
                           } else {
                               String suffix = isDark ? "_dark.attheme" : "_light.attheme";
                               String fileName = item.id + suffix;
@@ -679,11 +688,15 @@ jobs:
                                   int n;
                                   while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
                               }
-                              Theme.ThemeInfo applied = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, true);
-                              if (applied != null) {
-                                  Theme.applyTheme(applied, true);
-                                  Theme.saveCurrentTheme(applied, isDark, true, false);
-                              }
+                              targetTheme = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, true);
+                          }
+                          if (targetTheme != null) {
+                              Theme.applyTheme(targetTheme, true);
+                              Theme.saveCurrentTheme(targetTheme, isDark, true, false);
+                              ctx.getSharedPreferences("themeconfig", 0).edit()
+                                  .putString(isDark ? "currentDarkTheme" : "currentTheme", targetTheme.getKey())
+                                  .putBoolean("isDarkTheme", isDark)
+                                  .commit();
                           }
                       }
 
