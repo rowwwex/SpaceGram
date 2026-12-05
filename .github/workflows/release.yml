@@ -494,10 +494,10 @@ jobs:
               for fn in files:
                   if fn.endswith((".java", ".kt")) and ("Appearance" in fn or "Navigation" in fn or "ChatMessageCell" in fn):
                       p = os.path.join(root, fn)
-                      patch_file(p, lambda s: re.sub(r'"([^"]*)[Ee]xteraless([^"]*)"', r'"\1ZetraGram\2"', s)
+                      patch_file(p, lambda s: re.sub(r'"([^"\n]*)[Ee]xteraless([^"\n]*)"', r'"\1ZetraGram\2"', s)
                                                .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
                                                .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
-          
+                                               
           # 4. Экран "Темы" 
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
