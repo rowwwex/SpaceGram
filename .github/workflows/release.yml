@@ -106,8 +106,8 @@ jobs:
               ]
               nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
               os.makedirs(nodpi_dir, exist_ok=True)
-              ns_android = "http://schemas." + "https://android.com"
-
+              ns_android = "http://schemas." + "android" + ".com/apk/res/android"
+              
               for idx, (alias_name, key_tag, pal) in enumerate(icon_palettes):
                   if pal is None:
                       raw_im = base_im.copy()
@@ -400,42 +400,6 @@ jobs:
                   cachedFontMode = -1;
                   customReg = null;
                   customBold = null;
-                  typefaceCache.clear();
-                  try {
-                      Typeface reg = getCustomFont(false);
-                      Typeface bld = getCustomFont(true);
-                      for (java.lang.reflect.Field f : org.telegram.ui.ActionBar.Theme.class.getDeclaredFields()) {
-                          if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-                          if (f.getType() == android.text.TextPaint.class) {
-                              f.setAccessible(true);
-                              android.text.TextPaint tp = (android.text.TextPaint) f.get(null);
-                              if (tp != null) {
-                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold")
-                                             || (tp.getTypeface() != null && tp.getTypeface().isBold());
-                                  tp.setTypeface(isB ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
-                              }
-                          } else if (f.getType() == android.text.TextPaint[].class) {
-                              f.setAccessible(true);
-                              android.text.TextPaint[] arr = (android.text.TextPaint[]) f.get(null);
-                              if (arr != null) {
-                                  boolean isB = f.getName().toLowerCase(java.util.Locale.US).contains("bold");
-                                  for (android.text.TextPaint tp : arr) {
-                                      if (tp != null) {
-                                          boolean bItem = isB || (tp.getTypeface() != null && tp.getTypeface().isBold());
-                                          tp.setTypeface(bItem ? (bld != null ? bld : bold()) : (reg != null ? reg : Typeface.DEFAULT));
-                                      }
-                                  }
-                              }
-                          }
-                      }
-                  } catch (Throwable ignored) {}
-              }
-
-          public static void resetCustomFont() {
-                  cachedFontMode = -1;
-                  customReg = null;
-                  customBold = null;
-                  boldTypeface = null;
                   typefaceCache.clear();
                   try {
                       Typeface reg = getCustomFont(false);
