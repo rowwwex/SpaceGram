@@ -125,24 +125,16 @@ jobs:
                           strip = raw_im.crop((0, gy, w, gy + 12))
                           raw_im.paste(strip, (16 if (gy // 95) % 2 == 0 else -16, gy))
                   elif key_tag in ("plus", "nya"):
-                      c_bg = tuple(int(pal[0].lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
-                      c_fg = tuple(int(pal[1].lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
-                      br0, bg0, bb0 = base_im.getpixel((4, 4))
-                      raw_im = Image.new("RGB", base_im.size, c_bg)
-                      src_px = base_im.load()
-                      dst_px = raw_im.load()
-                      for y in range(base_im.height):
-                          for x in range(base_im.width):
-                              r, g, b = src_px[x, y]
-                              if abs(r - br0) + abs(g - bg0) + abs(b - bb0) > 8:
-                                  dst_px[x, y] = c_fg
+                      c_bg, c_fg = pal
+                      lo, hi = gray_im.getextrema()
+                      hard_gray = gray_im.point(lambda p, thr=lo + 5: 255 if p > thr else 0)
+                      raw_im = ImageOps.colorize(hard_gray, black=c_bg, white=c_fg).convert("RGB")
                   else:
                       c_bg, c_fg = pal
                       raw_im = ImageOps.colorize(norm_gray, black=c_bg, white=c_fg).convert("RGB")
 
                   raw_im.resize((192, 192), Image.LANCZOS).save(os.path.join(nodpi_dir, f"zg_card_{idx}.png"))
 
-                  # Безопасная зона Android 56% (288x288 в центре 512x512) — на рабочем столе не приближается и не обрезается
                   bg_rgb = raw_im.getpixel((4, 4))
                   bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
                   padded_im = Image.new("RGB", (512, 512), bg_rgb)
@@ -188,7 +180,7 @@ jobs:
                                       with open(fp, "w", encoding="utf-8") as f:
                                           f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
 
-          from fontTools.ttLib import TTFont                   
+          from fontTools.ttLib import TTFont        
           from fontTools.pens.transformPen import TransformPen
           from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -492,12 +484,17 @@ jobs:
                                 .replace('"Exteraless"', '"ZetraGram"'))
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for fn in files:
-                  if fn.endswith((".java", ".kt")) and ("Appearance" in fn or "Navigation" in fn or "ChatMessageCell" in fn):
+                  if fn.endswith((".java", ".kt")) and fn not in ("OpenExteraSettingsActivity.java", "ForkInfoActivity.java"):
+                      p = os.path.join(root, fn)
+                      patch_file(p, lambda s: s.replace('"exteraless"', '"ZetraGram"').replace('"Exteraless"', '"ZetraGram"'))
+          for root, _, files in os.walk("TMessagesProj/src/main/java"):
+              for fn in files:
+                  if fn.endswith((".java", ".kt")) and ("appearance" in root.lower() or "Appearance" in fn or "Navigation" in fn or "ChatMessageCell" in fn):
                       p = os.path.join(root, fn)
                       patch_file(p, lambda s: re.sub(r'"([^"\n]*)[Ee]xteraless([^"\n]*)"', r'"\1ZetraGram\2"', s)
                                                .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
                                                .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
-                                               
+
           # 4. Экран "Темы" 
           themes_java = '''package org.telegram.ui.Components.exteraless;
 
@@ -613,7 +610,6 @@ jobs:
                   Context act = getParentActivity();
                   if (act == null) return;
 
-                  final boolean[] opts = new boolean[]{true, true, true};
                   String[] labels = new String[]{
                       isDark ? "Тёмная тема оформления" : "Светлая тема оформления",
                       "Иконка приложения",
@@ -624,21 +620,19 @@ jobs:
                   box.setOrientation(LinearLayout.VERTICAL);
                   box.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
 
+                  final CheckBoxCell[] cells = new CheckBoxCell[3];
                   for (int i = 0; i < 3; i++) {
-                      final int idx = i;
                       CheckBoxCell cell = new CheckBoxCell(act, 1);
                       cell.setText(labels[i], "", true, i < 2);
-                      cell.setOnClickListener(v -> {
-                          opts[idx] = !opts[idx];
-                          cell.setChecked(opts[idx], true);
-                      });
+                      cell.setOnClickListener(v -> cell.setChecked(!cell.isChecked(), true));
+                      cells[i] = cell;
                       box.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
                   }
 
                   AlertDialog.Builder builder = new AlertDialog.Builder(act);
                   builder.setTitle(item.title);
                   builder.setView(box);
-                  builder.setPositiveButton("Применить", (d, w) -> applyThemeSelection(item, isDark, opts[0], opts[1], opts[2]));
+                  builder.setPositiveButton("Применить", (d, w) -> applyThemeSelection(item, isDark, cells[0].isChecked(), cells[1].isChecked(), cells[2].isChecked()));
                   builder.setNegativeButton("Отмена", null);
                   showDialog(builder.create());
               }
@@ -650,14 +644,15 @@ jobs:
                       Object[] vals = enumCls.getEnumConstants();
                       if (vals == null) return;
                       Object chosen = null;
+                      String t = tag.toLowerCase(java.util.Locale.US);
                       for (Object v : vals) {
-                          String n = v.toString().toLowerCase();
-                          if (n.contains(tag)) {
+                          String n = v.toString().toLowerCase(java.util.Locale.US);
+                          if (n.equals(t) || n.equals("appicon" + t) || ("exteraless".equals(t) && ("default".equals(n) || "exteraless".equals(n)))) {
                               chosen = v;
                               break;
                           }
                       }
-                      if (chosen == null && "exteraless".equals(tag) && vals.length > 0) {
+                      if (chosen == null && "exteraless".equals(t) && vals.length > 0) {
                           chosen = vals[0];
                       }
                       if (chosen != null) {
@@ -688,7 +683,7 @@ jobs:
                                   int n;
                                   while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
                               }
-                              targetTheme = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, true);
+                              targetTheme = Theme.applyThemeFile(outFile, item.title + (isDark ? " Dark" : " Light"), null, false);
                           }
                           if (targetTheme != null) {
                               Theme.applyTheme(targetTheme, true);
@@ -721,7 +716,7 @@ jobs:
                       }
                   } catch (Throwable ignored) {}
               }
-
+              
               private class ThemeCardView extends LinearLayout {
                   private final ImageView iconView;
                   private final TextView titleView;
